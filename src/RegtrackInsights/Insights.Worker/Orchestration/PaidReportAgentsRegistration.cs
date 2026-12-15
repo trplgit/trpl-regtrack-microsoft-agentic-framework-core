@@ -182,7 +182,7 @@ public static class PaidReportAgentsRegistration
             IFreehandDimensionCompositionAgent Build(string dimension, string promptFile) =>
                 new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(
                     freehandEndpoint, freehandModel, freehandApiKey, $"FreehandComposition{dimension}Agent", $"Decides structure/hero/emphasis for a freehand {dimension} insight from real tenant data.",
-                    LoadPromptSync(sp, promptFile), usage, maxTokensPerCall, enableSensitiveTelemetry, gate, freehandReasoningEffort, LlmLogger(sp)));
+                    LoadReaderPromptSync(sp, promptFile), usage, maxTokensPerCall, enableSensitiveTelemetry, gate, freehandReasoningEffort, LlmLogger(sp)));
 
             // [ADDED 2026-09-27] Every freehand dimension now loads its v3 prompt pair: richer interactive
             // charts, each with an "i" / "How to read this chart" panel. Previous versions stay on disk untouched.
@@ -210,8 +210,8 @@ public static class PaidReportAgentsRegistration
                 // [ADDED 2026-10-27] v5 on Risk/Nature/Internal - "no vague umbrella labels, say each
                 // fact once", the rule the live dimensions got 2026-09-29 (Internal also gets the
                 // due-date counting note for sql/v2/44). v4 files stay untouched.
-                ["Risk"] = Build("Risk", "02_composition_freehand_risk_v5.md"),
-                ["Nature"] = Build("Nature", "02_composition_freehand_nature_v5.md"),
+                ["Risk"] = Build("Risk", "02_composition_freehand_risk_v6.md"),
+                ["Nature"] = Build("Nature", "02_composition_freehand_nature_v6.md"),
                 ["Internal"] = Build("Internal", "02_composition_freehand_internal_v5.md"),
                 // [ADDED 2026-09-25] v2 - same real "window" data_quality fix as Act above.
                 // [ADDED 2026-10-27] v4 - Event rebuilt on RegTrack's Event Based tabs (sql/v2/45): overdue
@@ -229,7 +229,7 @@ public static class PaidReportAgentsRegistration
                 // confirmed zero proc changes needed (all 5 already RegTrack-parity via shared
                 // infra; ForwardPipeline/ForwardRisk already occurrence-split by original design).
                 ["TimelinessFY"] = Build("TimelinessFY", "02_composition_freehand_timelinessfy.md"),
-                ["ForwardPipeline"] = Build("ForwardPipeline", "02_composition_freehand_forwardpipeline.md"),
+                ["ForwardPipeline"] = Build("ForwardPipeline", "02_composition_freehand_forwardpipeline_v2.md"),
                 ["EvidenceIntegrity"] = Build("EvidenceIntegrity", "02_composition_freehand_evidenceintegrity.md"),
                 // [ADDED 2026-10-27] v2 - CleanAtRisk = branch stress only (ownership factors retired, sql/v2/48).
                 ["ForwardRisk"] = Build("ForwardRisk", "02_composition_freehand_forwardrisk_v2.md"),
@@ -269,7 +269,7 @@ public static class PaidReportAgentsRegistration
         services.AddSingleton<IAnalystNarrativeAgent>(sp => new MafAnalystNarrativeAgent(MafAgentFactory.CreateJsonAgent(
             freehandEndpoint, freehandModel, freehandApiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.",
             // [CHANGED 2026-09-29] v3/ -> v4/ (no ownership findings, RegTrack parity) -> v5/ (Expired licences stated plainly, no "may no longer be valid", source system never named) -> v6/ (plain language for a compliance manager).
-            LoadPromptSync(sp, "v6/03_narrative_analyst.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), freehandReasoningEffort, LlmLogger(sp)),
+            LoadReaderPromptSync(sp, "v6/03_narrative_analyst.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), freehandReasoningEffort, LlmLogger(sp)),
             readOnlySqlConnectionString,
             // [WAS null, FIXED 2026-09-23] This was the real gap: the hook existed but nothing
             // durable ever recorded a call. Now every real fetch_scoped_sql_data/write_tenant_memory
@@ -322,7 +322,7 @@ public static class PaidReportAgentsRegistration
         // page. v1 (10_patch_render_defect.md, whole-document text contract) stays on disk, unreferenced.
         services.AddSingleton<IPatchRenderAgent>(sp => new MafPatchRenderAgent(MafAgentFactory.CreateJsonAgent(
             endpoint, model, apiKey, "PatchRenderAgent", "Fixes only the named real problem(s) inside the given report card(s), returning each fixed card as JSON.",
-            LoadPromptSync(sp, "10_patch_render_defect_v2.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), logger: LlmLogger(sp))));
+            LoadReaderPromptSync(sp, "10_patch_render_defect_v2.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), logger: LlmLogger(sp))));
 
         // [CHANGED 2026-09-01] Was 05_report_html.md ("compliance_health" - dynamic, no fixed
         // tabs, composition-agent-decided structure) - that file and report type were removed
@@ -361,7 +361,10 @@ public static class PaidReportAgentsRegistration
             IReportHtmlAgent Build(string name, string description, string promptFile, string? modelOverride = null) =>
                 new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(
                     modelOverride is null ? endpoint : freehandEndpoint, modelOverride ?? model, modelOverride is null ? apiKey : freehandApiKey, name, description,
-                    LoadPromptSync(sp, promptFile), usage, maxTokensPerCall, enableSensitiveTelemetry, gate,
+                    // The freehand (single-dimension) pages only: fixed_holistic's fixed tabs, labels and
+                    // structure gate are built around its own wording and need their own change.
+                    modelOverride is null ? LoadPromptSync(sp, promptFile) : LoadReaderPromptSync(sp, promptFile),
+                    usage, maxTokensPerCall, enableSensitiveTelemetry, gate,
                     modelOverride is null ? (ResponseReasoningEffortLevel?)null : freehandReasoningEffort, LlmLogger(sp)));
 
             // [ADDED 2026-09-27] Every freehand render prompt is now v4 (v3 + section 10 "Atmosphere":
@@ -479,7 +482,7 @@ public static class PaidReportAgentsRegistration
                 // [ADDED 2026-10-27] v2 - percentage hover-link (section 7b), same mechanism as the live dimensions.
                 ["dimension_selection:ForwardPipeline"] = Build(
                     "DimensionSelectionForwardPipelineReportHtmlAgent", "Renders a freehand-composed ForwardPipeline insight as self-contained HTML.",
-                    "05_report_html_dimension_selection_forwardpipeline_v2.md", freehandModel),
+                    "05_report_html_dimension_selection_forwardpipeline_v3.md", freehandModel),
                 ["dimension_selection:EvidenceIntegrity"] = Build(
                     "DimensionSelectionEvidenceIntegrityReportHtmlAgent", "Renders a freehand-composed EvidenceIntegrity insight as self-contained HTML.",
                     "05_report_html_dimension_selection_evidenceintegrity.md", freehandModel),
@@ -525,6 +528,14 @@ public static class PaidReportAgentsRegistration
     /// </summary>
     private static string LoadPromptSync(IServiceProvider sp, string fileName) =>
         sp.GetRequiredService<IPromptLoader>().LoadAsync(fileName).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// [ADDED 2026-12-15] A prompt whose words reach the reader, plus the shared rules every report
+    /// follows: the portal's own words, DD-MM-YYYY dates, readable axes, one tooltip. One file instead
+    /// of the same text copied into ~30 prompts.
+    /// </summary>
+    private static string LoadReaderPromptSync(IServiceProvider sp, string fileName) =>
+        LoadPromptSync(sp, fileName) + "\n\n" + LoadPromptSync(sp, "11_portal_words_dates_charts.md");
 
     private static string Require(IConfiguration configuration, string key) =>
         configuration[key] is { Length: > 0 } value

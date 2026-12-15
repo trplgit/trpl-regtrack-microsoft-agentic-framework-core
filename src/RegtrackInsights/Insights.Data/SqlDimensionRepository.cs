@@ -251,9 +251,10 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
             dictionaryGapCodes: [],
             userId, customerId, new { UserID = userId, CustomerID = customerId, AsOf = asOf }, null, cancellationToken);
 
-    public Task<DimensionResult<TimelinessFYControlTotals, TimelinessFYRow>> GetTimelinessFYAsync(
-        int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
-        ExecuteAsync<TimelinessFYControlTotals, TimelinessFYRow>(
+    public async Task<DimensionResult<TimelinessFYControlTotals, TimelinessFYRow>> GetTimelinessFYAsync(
+        int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteAsync<TimelinessFYControlTotals, TimelinessFYRow>(
             "TimelinessFY", "dbo.usp_Insights_Dimension_TimelinessFY",
             scopeDeniedCode: 51172,
             reconciliationCodes: [51177],
@@ -261,15 +262,20 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
             userId, customerId,
             new { UserID = userId, CustomerID = customerId, WindowStart = windowStart, WindowEnd = windowEnd, AsOf = asOf },
             null, cancellationToken);
+        return ReaderDateLabels.WithReaderPeriods(result, windowStart, windowEnd);
+    }
 
-    public Task<DimensionResult<ForwardPipelineControlTotals, ForwardPipelineRow>> GetForwardPipelineAsync(
-        int userId, int customerId, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
-        ExecuteAsync<ForwardPipelineControlTotals, ForwardPipelineRow>(
+    public async Task<DimensionResult<ForwardPipelineControlTotals, ForwardPipelineRow>> GetForwardPipelineAsync(
+        int userId, int customerId, DateTime? asOf = null, CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteAsync<ForwardPipelineControlTotals, ForwardPipelineRow>(
             "ForwardPipeline", "dbo.usp_Insights_Dimension_ForwardPipeline",
             scopeDeniedCode: 51173,
             reconciliationCodes: [51174],
             dictionaryGapCodes: [],
             userId, customerId, new { UserID = userId, CustomerID = customerId, AsOf = asOf }, null, cancellationToken);
+        return ReaderDateLabels.WithDueDates(result);
+    }
 
     public Task<DimensionResult<EvidenceIntegrityControlTotals, EvidenceIntegrityRow>> GetEvidenceIntegrityAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
@@ -389,7 +395,11 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
                 var detectors = (await multi.ReadAsync<DetectorRow>()).Select(ToDetectorPolicy).ToList();
                 var assertions = (await multi.ReadAsync<AssertionRow>()).Select(ToAssertion).ToList();
                 var findings = (await multi.ReadAsync<FindingRow>()).Select(ToFinding).ToList();
-                var dataQuality = (await multi.ReadAsync<DataQualityNote>()).AsList();
+                // [2026-11-03] 'window' note: the proc prints the EXCLUSIVE end date; restate it as
+                // the real last day so no LLM step writes "through <day after>" (WindowNoteWording).
+                var dataQuality = WindowNoteWording.Normalize(
+                    await multi.ReadAsync<DataQualityNote>(),
+                    parameters.GetType().GetProperty("WindowEnd")?.GetValue(parameters) as DateTime?);
 
                 var result = new DimensionResult<TControlTotals, TRow>(
                     dimension, controlTotals, rows, detectors, assertions, findings, dataQuality);
