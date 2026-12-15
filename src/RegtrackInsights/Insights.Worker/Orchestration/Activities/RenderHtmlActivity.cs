@@ -96,7 +96,12 @@ public sealed class RenderHtmlActivity(IReadOnlyDictionary<string, IReportHtmlAg
 
         using var _priority = LlmCallPriorityContext.Push(input.Priority);
         using var _session = LangfuseSessionContext.Push(input.ReqId ?? runId);
-        using var _period = ReportPeriodContext.Push(ReportPeriodContext.DescribeFor(input.DimensionName, input.Period, input.WindowStart, input.WindowEnd));
+        string? periodTotalsJson = null;
+        if (input.DimensionName is not null)
+            input.DimensionControlTotalsJson?.TryGetValue(input.DimensionName, out periodTotalsJson);
+        using var _period = ReportPeriodContext.Push(
+            ReportPeriodContext.DescribeNext90Days(input.DimensionName, periodTotalsJson)
+            ?? ReportPeriodContext.DescribeFor(input.DimensionName, input.Period, input.WindowStart, input.WindowEnd));
         var result = await htmlAgent.RenderAsync(
             input.Plan, input.Narrative, input.Assertions, input.TenantName, input.ReportType, input.GeneratedAt,
             input.LocationRows, input.DimensionRowsJson, input.DimensionControlTotalsJson, input.PreviousVisualIssue, CancellationToken.None);
@@ -115,7 +120,8 @@ public sealed class RenderHtmlActivity(IReadOnlyDictionary<string, IReportHtmlAg
 
         // [ADDED 2026-09-27] Real rows written by code, not re-typed by the model - see
         // DimensionDataInjector. Single-dimension reports only; fixed_holistic is unchanged.
-        var html = result.Value;
+        // [ADDED 2026-12-15] Dates as DD-MM-YYYY and one tooltip per chart - before the number check below.
+        var html = Insights.Presentation.ReaderFormatFixer.Fix(result.Value);
         if (input.DimensionName is { } dimension
             && input.DimensionRowsJson is not null
             && input.DimensionRowsJson.TryGetValue(dimension, out var rowsJson))

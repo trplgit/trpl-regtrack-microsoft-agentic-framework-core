@@ -720,7 +720,18 @@ public sealed record ForwardPipelineRow
     public string WindowLabel { get; init; } = string.Empty;
     public int MinDaysOut { get; init; }
     public int MaxDaysOut { get; init; }
+    /// <summary>[ADDED 2026-12-15] The bucket's real first and last due date, DD-MM-YYYY, worked out
+    /// from the procedure's own as-of date (see <see cref="WithDates"/>) so the page has a timeline.</summary>
+    public string? DueFrom { get; init; }
+    public string? DueTo { get; init; }
     public int DueCount { get; init; }
+
+    public static List<ForwardPipelineRow> WithDates(IEnumerable<ForwardPipelineRow> rows, DateTime asOf) =>
+        rows.Select(r => r with
+        {
+            DueFrom = ReaderDate.Text(asOf.Date.AddDays(r.MinDaysOut)),
+            DueTo = ReaderDate.Text(asOf.Date.AddDays(r.MaxDaysOut)),
+        }).ToList();
 }
 
 // ── Evidence integrity (sql/25) ────────────────────────────────────────────────────────
