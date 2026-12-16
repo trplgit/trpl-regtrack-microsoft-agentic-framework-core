@@ -199,6 +199,12 @@ public sealed record NatureControlTotals
     public int UntaggedInstances { get; init; }
     public int UncategorisedInstances { get; init; }
     public decimal UncategorisedPct { get; init; }
+    /// <summary>[2026-12-16] Recorded penalties over every due date counted, including ones with no
+    /// nature. Null from a procedure older than sql/v7 13.</summary>
+    public int? PenaltyRecordedInstances { get; init; }
+    public decimal? PenaltyAmount { get; init; }
+    public decimal? InterestAmount { get; init; }
+    public decimal? PenaltyAndInterestAmount { get; init; }
 }
 
 public sealed record NatureRow
@@ -221,9 +227,12 @@ public sealed record NatureRow
     public int ImprisonmentOverdue { get; init; }
     public int CriticalInstances { get; init; }
     public int BranchesCovered { get; init; }
-    public int PenaltyBearingInstances { get; init; }
-    public int FinancialPenaltyInstances { get; init; }
-    public int ClosureRiskInstances { get; init; }
+    /// <summary>[2026-12-16] Due dates with a penalty or interest RECORDED on their newest transaction
+    /// (sql/v7 13). Replaces the possible-penalty counts. Null = the older procedure, never "none".</summary>
+    public int? PenaltyRecordedInstances { get; init; }
+    public decimal? PenaltyAmount { get; init; }
+    public decimal? InterestAmount { get; init; }
+    public decimal? PenaltyAndInterestAmount { get; init; }
     public decimal? ImprisonmentSharePct { get; init; }
     public int? OverdueRank { get; init; }
     public string? Flags { get; init; }
@@ -467,59 +476,82 @@ public sealed record UsersRow
     public string? Flags { get; init; }
 }
 
-// ── Internal (sql/13) ──────────────────────────────────────────────────────────────────
+// ── Internal (sql/v7 file 14) ──────────────────────────────────────────────────────────
 
 /// <summary>
-/// TWO populations, reconciled independently: statutory (<see cref="ScopedInstances"/> /
-/// <see cref="SumOfRows"/>) and internal (<see cref="InternalInstances"/> /
-/// <see cref="SumOfInternalRows"/>). They are not comparable totals - internal obligations are
-/// scoped on the branch axis only.
+/// [REPLACED 2026-12-16] The Internal report is about internal compliances only (Internal + Internal Checklist).
+/// It used to compare statutory and internal compliances per location (sql/v7 file 04). Every count is a count of
+/// due dates except the ones named Compliances, which count each compliance once. The status fields add up to
+/// <see cref="TotalDueDates"/>; the procedure refuses to publish when they do not.
 /// </summary>
 public sealed record InternalControlTotals
 {
-    public int ScopedInstances { get; init; }
-    public int SumOfRows { get; init; }
+    /// <summary>False = this user has no internal access in RegTrack, so every figure is zero for that reason only.</summary>
+    public bool HasInternalAccess { get; init; }
+    /// <summary>The user has access, but nothing is due in the period.</summary>
+    public bool NothingDueInPeriod { get; init; }
     public bool Reconciled { get; init; }
-    public int InternalInstances { get; init; }
-    public int SumOfInternalRows { get; init; }
-    public int StatutoryOverdueInstances { get; init; }
-    public int InternalOverdueInstances { get; init; }
-    /// <summary>
-    /// [FIX 2026-09-25, found live] Was StatutoryOwnerlessPct/InternalOwnerlessPct on both this
-    /// record and InternalRow below - sql/13's real columns are StatutoryNoInstanceOwnerPct/
-    /// InternalNoInstanceOwnerPct (control_totals) and StatutoryNoInstanceOwner(Pct)/
-    /// InternalNoInstanceOwner(Pct) (rows), never "Ownerless". None of these 6 C# properties ever
-    /// matched their real SQL column, so all 6 silently carried Dapper's CLR default (0 or null)
-    /// on every single fetch regardless of real data - found live via a rigorous real-data review
-    /// (a real Minda-scale tenant's control_totals showed both these fields as null). The Internal
-    /// render prompt references the row-level names directly as real fields, so the render/compose
-    /// agent has been reading dead branch-level ownership data on every row, every run, since this
-    /// dimension shipped.
-    /// </summary>
-    public int? StatutoryNoInstanceOwnerInstances { get; init; }
-    public decimal? StatutoryNoInstanceOwnerPct { get; init; }
-    public int? InternalNoInstanceOwnerInstances { get; init; }
-    public decimal? InternalNoInstanceOwnerPct { get; init; }
-    public int BranchesWithStatutory { get; init; }
-    public int BranchesWithInternal { get; init; }
-    public bool InternalAbsentEntirely { get; init; }
-    public int InternalUnmappedStatusRows { get; init; }
+    public int Compliances { get; init; }
+    public int TotalDueDates { get; init; }
+    /// <summary>Open, and the due date has passed.</summary>
+    public int Overdue { get; init; }
+    public decimal? OverduePct { get; init; }
+    public int PendingForReview { get; init; }
+    public int Rejected { get; init; }
+    public int InProgress { get; init; }
+    public int NotYetDue { get; init; }
+    public int ClosedTimely { get; init; }
+    public int ClosedDelayed { get; init; }
+    public int NotApplicable { get; init; }
+    public int OtherStatus { get; init; }
+    public int OverdueOver90Days { get; init; }
+    public int? OldestDaysOverdue { get; init; }
+    /// <summary>Compliances with two or more due dates in the period that have already passed.</summary>
+    public int CompliancesDueTwiceOrMore { get; init; }
+    /// <summary>Of those, the ones with two or more due dates still overdue.</summary>
+    public int RepeatOverdueCompliances { get; init; }
+    public int RepeatOverdueDueDates { get; init; }
+    /// <summary>Of <see cref="CompliancesDueTwiceOrMore"/>, the ones where every passed due date is still overdue.</summary>
+    public int NeverDoneCompliances { get; init; }
+    /// <summary>How many compliances the RepeatOverdue section lists (it is capped; the counts above are not).</summary>
+    public int RepeatOverdueListed { get; init; }
+    public int LocationsWithAccess { get; init; }
+    public int LocationsWithDue { get; init; }
+    public int LocationsWithOverdue { get; init; }
+    public int Owners { get; init; }
+    public int OwnersWithOverdue { get; init; }
 }
 
+/// <summary>
+/// One item of one <see cref="Section"/>: ComplianceType, Location, Risk, Category, Owner, Department, DaysOverdue or
+/// RepeatOverdue. The first six each hold every due date once, so they must never be added to each other.
+/// </summary>
 public sealed record InternalRow
 {
-    public int BranchID { get; init; }
-    public string? BranchName { get; init; }
-    public string? ApexName { get; init; }
-    public int StatutoryInstances { get; init; }
-    public int StatutoryOverdue { get; init; }
-    public int StatutoryNoInstanceOwner { get; init; }
-    public int InternalInstances { get; init; }
-    public int InternalOverdue { get; init; }
-    public int InternalNoInstanceOwner { get; init; }
-    public decimal? StatutoryNoInstanceOwnerPct { get; init; }
-    public decimal? InternalNoInstanceOwnerPct { get; init; }
-    public string? Flags { get; init; }
+    public string Section { get; init; } = "";
+    public string RowKey { get; init; } = "";
+    public string? ItemName { get; init; }
+    /// <summary>RepeatOverdue: the compliance's location. Location: the entity it belongs to.</summary>
+    public string? LocationName { get; init; }
+    public string? PerformerName { get; init; }
+    public string? RiskLabel { get; init; }
+    public int Compliances { get; init; }
+    public int TotalDueDates { get; init; }
+    public int Overdue { get; init; }
+    public int PendingForReview { get; init; }
+    public int Rejected { get; init; }
+    public int InProgress { get; init; }
+    public int NotYetDue { get; init; }
+    public int ClosedTimely { get; init; }
+    public int ClosedDelayed { get; init; }
+    public int NotApplicable { get; init; }
+    public int OtherStatus { get; init; }
+    public decimal? OverduePct { get; init; }
+    public int OverdueOver90Days { get; init; }
+    public int? OldestDaysOverdue { get; init; }
+    public int RepeatOverdueCompliances { get; init; }
+    public int CriticalOverdue { get; init; }
+    public int HighOverdue { get; init; }
 }
 
 // ── Event (sql/v2/45, 2026-10-27) ──────────────────────────────────────────────────────
@@ -720,7 +752,7 @@ public sealed record ForwardPipelineRow
     public string WindowLabel { get; init; } = string.Empty;
     public int MinDaysOut { get; init; }
     public int MaxDaysOut { get; init; }
-    /// <summary>[ADDED 2026-12-15] The bucket's real first and last due date, DD-MM-YYYY, worked out
+    /// <summary>[ADDED 2026-12-15] The bucket's real first and last due date, DD-MMM-YYYY, worked out
     /// from the procedure's own as-of date (see <see cref="WithDates"/>) so the page has a timeline.</summary>
     public string? DueFrom { get; init; }
     public string? DueTo { get; init; }
@@ -737,8 +769,8 @@ public sealed record ForwardPipelineRow
 // ── Evidence integrity (sql/25) ────────────────────────────────────────────────────────
 
 /// <summary>
-/// Closures with a real multi-step review trail in ComplianceTransaction (more than one recorded
-/// row), a PROXY for a review step having happened - never for document evidence actually being
+/// Closures with a step recorded before the closing entry in ComplianceTransaction (sql/v7 10; the
+/// automatic Open entry never counts), a PROXY for a review step having happened - never for document evidence actually being
 /// attached. <see cref="EvidenceInSql"/> is always false: document evidence lives in blob storage,
 /// not this database, per design doc Sec.3.7's own explicit words. Always exactly 2 rows
 /// (has_trail / single_row_only).
@@ -773,6 +805,8 @@ public sealed record EvidenceIntegrityRow
 /// </summary>
 public sealed record ForwardRiskControlTotals
 {
+    /// <summary>[ADDED 2026-12-16] First day of the 90 (sql/v7 11). Null from the older procedure.</summary>
+    public DateTime? AsOfUtc { get; init; }
     public int ScopedInstances { get; init; }
     public int HorizonDays { get; init; }
     public int DueInWindow { get; init; }

@@ -125,4 +125,12 @@ public sealed class TenantMemorySectionsTests
 
         Assert.Equal("first entry", extracted);
     }
+
+    /// <summary>[2026-12-16] Notes from when Internal was compared with statutory must not reach the internal-only report.</summary>
+    [Theory]
+    [InlineData("Internal", "2026-09-15: 44 of 99 locations run Statutory with no internal.", "")]
+    [InlineData("Internal", "2026-12-16: 132 of 155 internal compliances overdue.", "2026-12-16: 132 of 155 internal compliances overdue.")]
+    [InlineData("Risk", "2026-09-15: statutory overdue 421.", "2026-09-15: statutory overdue 421.")]
+    public void OfCurrentDefinition_DropsOldInternalNotesOnly(string dimension, string section, string expected) =>
+        Assert.Equal(expected, TenantMemorySections.OfCurrentDefinition(dimension, section));
 }

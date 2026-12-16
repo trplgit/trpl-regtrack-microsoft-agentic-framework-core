@@ -2,7 +2,7 @@
   "dimension": "Risk",
   "rowKeyField": "RiskType",
   "rowNameField": "RiskLabel",
-  "note": "Written from usp_Insights_Dimension_Risk v4 (sql/v7-detailed-report-parity/02, 2026-12-15). Counts due dates exactly as RegTrack's Detailed Report lists them (Statutory + Statutory CheckList). Verified by SourceMapVerificationTests - every query must return exactly what the report's procedure returned. Risk level = the one set on the customer's own compliance (ComplianceInstance.Risk), otherwise the master level (Compliance.RiskType). Codes: 3 = Critical, 0 = High, 1 = Medium, 2 = Low. Overdue is a live figure: a check run later can differ slightly from the report.",
+  "note": "Written from usp_Insights_Dimension_Risk v5 (sql/v7-detailed-report-parity/06, 2026-12-16). Counts due dates exactly as RegTrack's Detailed Report lists them (Statutory + Statutory CheckList + Event Based + Event Based Checklist added up; Internal is not included). Verified by SourceMapVerificationTests - every query must return exactly what the report's procedure returned. Risk level = the one set on the customer's own compliance (ComplianceInstance.Risk), otherwise the master level (Compliance.RiskType). Codes: 3 = Critical, 0 = High, 1 = Medium, 2 = Low. Overdue is a live figure: a check run later can differ slightly from the report.",
   "setup": [
     "DECLARE @UserID INT = {UserID};",
     "DECLARE @CustomerID INT = {CustomerID};",
@@ -14,7 +14,7 @@
     "--         (permitted locations and categories; active; nothing deleted).",
     "IF OBJECT_ID('tempdb..#inst') IS NOT NULL DROP TABLE #inst;",
     "SELECT s.ComplianceInstanceID, s.BranchID, s.RiskType, s.Imprisonment INTO #inst",
-    "FROM dbo.tvfInsightsScopedInstances(@UserID, @CustomerID) s;",
+    "FROM dbo.tvfInsightsScopedInstancesAllTypes(@UserID, @CustomerID) s;",
     "",
     "-- Step 2. Every due date inside the report period that RegTrack lists: active, and its newest transaction has a known status",
     "--         (ComplianceScheduleOn, ComplianceTransaction). Obligations with no such due date are left out.",
@@ -38,7 +38,8 @@
     "-- Step 4. Obligations with a performer named on the obligation itself (ComplianceAssignment, RoleID 3).",
     "IF OBJECT_ID('tempdb..#owned') IS NOT NULL DROP TABLE #owned;",
     "SELECT ComplianceInstanceID INTO #owned",
-    "FROM dbo.tvfInsightsOwnership(@UserID, @CustomerID) WHERE HasInstanceOwner = 1;"
+    "FROM #inst i WHERE EXISTS (SELECT 1 FROM ComplianceAssignment ca",
+    "  WHERE ca.ComplianceInstanceID = i.ComplianceInstanceID AND ca.RoleID = 3 AND ca.UserID > 0);"
   ],
   "checks": [
     { "id": "R1", "name": "All obligations in the report", "compare": "totals|ScopedInstances",

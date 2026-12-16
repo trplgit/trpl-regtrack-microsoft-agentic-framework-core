@@ -108,7 +108,7 @@ public static partial class ReportClaimExtractor
             {
                 if (field.Value.ValueKind == System.Text.Json.JsonValueKind.String)
                 {
-                    // A DD-MM-YYYY value or range (ForwardPipeline's DueFrom, TimelinessFY's FYLabel) is already skipped as a date;
+                    // A DD-MMM-YYYY value or range (ForwardPipeline's DueFrom, TimelinessFY's FYLabel) is already skipped as a date;
                     // adding its "15" and "12" here would let an invented 15 through unchecked.
                     if (ReaderDateOnly().IsMatch(field.Value.GetString() ?? ""))
                         continue;
@@ -158,14 +158,14 @@ public static partial class ReportClaimExtractor
     [GeneratedRegex(@"\n\s*\n+")]
     private static partial Regex BlankLines();
 
-    // "27 Sep 2026", "Sep 27, 2026", "2026-09-28", "28-09-2026" (ReaderDate, 2026-12-15), and a fiscal-year label "FY26-27" / "FY2026-27"
+    // "27 Sep 2026", "Sep 27, 2026", "2026-09-28", "28-SEP-2026" (ReaderDate), "28-09-2026" (before 2026-12-16), and a fiscal-year label "FY26-27" / "FY2026-27"
     // [FIX 2026-10-27, found in a real Risk lab render] The quarter label ReportPeriod builds
     // ("Q2 FY26-27") leaked "27" - "FY26" is glued to letters, but the hyphen leaves the end year
     // free - so every FY2026-27 report was flagged unless its own data happened to hold a 27.
-    [GeneratedRegex(@"\bFY\s?\d{2,4}\s?[-/]\s?\d{2,4}\b|\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{2}-\d{2}-\d{4}\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\bFY\s?\d{2,4}\s?[-/]\s?\d{2,4}\b|\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{2}-\d{2}-\d{4}\b|\b\d{2}-(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{4}\b", RegexOptions.IgnoreCase)]
     private static partial Regex DateLike();
 
-    [GeneratedRegex(@"^\d{2}-\d{2}-\d{4}(?: to \d{2}-\d{2}-\d{4})?$")]
+    [GeneratedRegex(@"^\d{2}-(?:\d{2}|[A-Z]{3})-\d{4}(?: to \d{2}-(?:\d{2}|[A-Z]{3})-\d{4})?$")]
     private static partial Regex ReaderDateOnly();
 
     // "09:34", "09:34:12 UTC" - a time of day, not a claim.

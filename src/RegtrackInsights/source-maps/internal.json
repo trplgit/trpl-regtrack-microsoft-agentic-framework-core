@@ -1,105 +1,336 @@
 {
   "dimension": "Internal",
-  "rowKeyField": "BranchID",
-  "rowNameField": "BranchName",
-  "note": "Written from usp_Insights_Dimension_Internal (sql/13_dimension_internal.sql) as deployed. Verified by SourceMapVerificationTests - every query must return exactly what the report's procedure returned. Two separate populations: statutory work (ComplianceInstance family) and the tenant's own internal work (InternalComplianceInstance family). Overdue is a live figure: a check run later can differ slightly from the report.",
+  "rowKeyField": "RowKey",
+  "rowNameField": "ItemName",
+  "note": "Written from usp_Insights_Dimension_InternalOnly v1 (sql/v7-detailed-report-parity/14, 2026-12-16). Internal compliances only: Internal + Internal Checklist, one row per due date, as RegTrack's Detailed Report lists them, within the user's own internal access list. Every section of the report (location, risk, category, performer, department, type) holds all of these due dates, so sections must not be added together. Overdue is a live figure: a check run later can differ slightly from the report.",
   "setup": [
     "DECLARE @UserID INT = {UserID};",
     "DECLARE @CustomerID INT = {CustomerID};",
     "DECLARE @WindowStart DATETIME = '{WindowStart}';",
     "DECLARE @WindowEnd DATETIME = '{WindowEnd}';",
-    "DECLARE @AsOf DATETIME = GETDATE();",
+    "DECLARE @Today DATE = CAST(GETDATE() AS DATE);",
     "",
-    "-- Step 1. Statutory obligations this user is allowed to see, with at least one due date in the period",
-    "--         (ComplianceInstance; ComplianceScheduleOn.ScheduleOn).",
-    "IF OBJECT_ID('tempdb..#stat') IS NOT NULL DROP TABLE #stat;",
-    "SELECT s.ComplianceInstanceID, s.BranchID INTO #stat FROM dbo.tvfInsightsScopedInstances(@UserID, @CustomerID) s;",
-    "DELETE s FROM #stat s",
-    "WHERE NOT EXISTS (SELECT 1 FROM ComplianceScheduleOn cso WHERE cso.ComplianceInstanceID = s.ComplianceInstanceID",
-    "                    AND cso.ScheduleOn >= @WindowStart AND cso.ScheduleOn < @WindowEnd);",
+    "-- Step 1. This user's internal access: locations and internal categories (EntitiesAssignmentInternal).",
+    "IF OBJECT_ID('tempdb..#access') IS NOT NULL DROP TABLE #access;",
+    "SELECT DISTINCT ea.BranchID, ea.ComplianceCatagoryID AS CategoryID INTO #access",
+    "FROM EntitiesAssignmentInternal ea JOIN CustomerBranch cb ON cb.ID = ea.BranchID",
+    "WHERE ea.UserID = @UserID AND cb.CustomerID = @CustomerID AND cb.IsDeleted = 0 AND cb.Status = 1;",
     "",
-    "-- Step 2. Statutory obligations overdue right now, and those with a performer on the obligation itself.",
-    "IF OBJECT_ID('tempdb..#statOvd') IS NOT NULL DROP TABLE #statOvd;",
-    "SELECT DISTINCT o.ComplianceInstanceID INTO #statOvd FROM dbo.tvfInsightsOverdueSchedules(@CustomerID, @AsOf) o",
-    "JOIN #stat s ON s.ComplianceInstanceID = o.ComplianceInstanceID;",
-    "IF OBJECT_ID('tempdb..#statOwn') IS NOT NULL DROP TABLE #statOwn;",
-    "SELECT ComplianceInstanceID INTO #statOwn FROM dbo.tvfInsightsOwnership(@UserID, @CustomerID) WHERE NoInstanceOwner = 0;",
+    "-- Step 2. Internal and Internal Checklist due dates in the period, within that access, with an active performer and a newest transaction with a known status. StatusId is the newest status.",
+    "IF OBJECT_ID('tempdb..#due') IS NOT NULL DROP TABLE #due;",
+    "SELECT iso.ID AS ScheduledOnID, ii.ID AS InstanceID, ii.CustomerBranchID AS BranchID, ic.IComplianceCategoryID AS CategoryID,",
+    "       ISNULL(ic.IRiskType, 9) AS RiskType, CASE WHEN ic.IComplianceType = 1 THEN 1 ELSE 0 END AS IsChecklist,",
+    "       ISNULL((SELECT d.ID FROM Department d WHERE d.ID = ii.DepartmentID), 0) AS DepartmentID, pf.PerformerID,",
+    "       CAST(iso.ScheduledOn AS DATE) AS DueDate, lt.StatusId, CAST(lt.StatusChangedOn AS DATE) AS ClosedOn,",
+    "       CASE WHEN lt.StatusId = 1 AND CAST(iso.ScheduledOn AS DATE) < @Today THEN 1 ELSE 0 END AS IsOverdue,",
+    "       DATEDIFF(DAY, iso.ScheduledOn, @Today) AS DaysPast",
+    "INTO #due",
+    "FROM InternalComplianceInstance ii JOIN InternalCompliance ic ON ic.ID = ii.InternalComplianceID",
+    "JOIN #access a ON a.BranchID = ii.CustomerBranchID AND a.CategoryID = ic.IComplianceCategoryID",
+    "JOIN InternalComplianceScheduledOn iso ON iso.InternalComplianceInstanceID = ii.ID",
+    "CROSS APPLY (SELECT MIN(u.ID) AS PerformerID FROM InternalComplianceAssignment ica JOIN [User] u ON u.ID = ica.UserID",
+    "             WHERE ica.InternalComplianceInstanceID = ii.ID AND ica.RoleID = 3 AND u.CustomerID = @CustomerID AND u.IsDeleted = 0 AND u.IsActive = 1) pf",
+    "CROSS APPLY (SELECT TOP 1 t.StatusId, t.StatusChangedOn FROM InternalComplianceTransaction t WHERE t.InternalComplianceScheduledOnID = iso.ID ORDER BY t.Dated DESC, t.ID DESC) lt",
+    "WHERE ic.IsDeleted = 0 AND ic.IComplianceType IS NOT NULL AND pf.PerformerID IS NOT NULL",
+    "  AND iso.ScheduledOn >= @WindowStart AND iso.ScheduledOn < @WindowEnd AND iso.IsActive = 1 AND iso.IsUpcomingNotDeleted = 1",
+    "  AND EXISTS (SELECT 1 FROM InternalComplianceTransaction ct JOIN ComplianceStatus cs ON cs.ID = ct.StatusId",
+    "              WHERE ct.InternalComplianceScheduledOnID = iso.ID",
+    "                AND ct.Dated = (SELECT MAX(m.Dated) FROM InternalComplianceTransaction m WHERE m.InternalComplianceScheduledOnID = iso.ID));",
     "",
-    "-- Step 3. Internal obligations at the locations this user may see (InternalComplianceInstance; location live and active),",
-    "--         with at least one due date in the period (InternalComplianceScheduledOn.ScheduledOn).",
-    "IF OBJECT_ID('tempdb..#int') IS NOT NULL DROP TABLE #int;",
-    "SELECT ii.ID AS InternalInstanceID, ii.CustomerBranchID AS BranchID INTO #int",
-    "FROM InternalComplianceInstance ii JOIN CustomerBranch cb ON cb.ID = ii.CustomerBranchID",
-    "WHERE ii.IsDeleted = 0 AND cb.IsDeleted = 0 AND cb.Status = 1 AND cb.CustomerID = @CustomerID",
-    "  AND ii.CustomerBranchID IN (SELECT BranchID FROM dbo.tvfInsightsScopePairs(@UserID, @CustomerID));",
-    "DELETE i FROM #int i",
-    "WHERE NOT EXISTS (SELECT 1 FROM InternalComplianceScheduledOn iso WHERE iso.InternalComplianceInstanceID = i.InternalInstanceID",
-    "                    AND iso.ScheduledOn >= @WindowStart AND iso.ScheduledOn < @WindowEnd);",
+    "-- Step 3. Per compliance: due dates that have passed, and how many of them are overdue.",
+    "IF OBJECT_ID('tempdb..#rep') IS NOT NULL DROP TABLE #rep;",
+    "SELECT InstanceID, SUM(CASE WHEN DueDate < @Today THEN 1 ELSE 0 END) AS Passed, SUM(IsOverdue) AS Overdue INTO #rep FROM #due GROUP BY InstanceID;",
     "",
-    "-- Step 4. Internal obligations overdue right now (a past due date whose latest status counts as overdue in the",
-    "--         status dictionary vInsightsStatusCurrent), and those with a performer (InternalComplianceAssignment, RoleID 3).",
-    "IF OBJECT_ID('tempdb..#intOvd') IS NOT NULL DROP TABLE #intOvd;",
-    "SELECT DISTINCT i.InternalInstanceID INTO #intOvd FROM #int i",
-    "JOIN InternalComplianceScheduledOn iso ON iso.InternalComplianceInstanceID = i.InternalInstanceID",
-    "JOIN InternalComplianceTransaction it ON it.InternalComplianceScheduledOnID = iso.ID",
-    "JOIN dbo.vInsightsStatusCurrent d ON d.StatusId = it.StatusId",
-    "WHERE iso.IsActive = 1 AND iso.IsUpcomingNotDeleted = 1 AND iso.ScheduledOn <= @AsOf AND d.OverdueEligible = 1;",
-    "IF OBJECT_ID('tempdb..#intOwn') IS NOT NULL DROP TABLE #intOwn;",
-    "SELECT DISTINCT ia.InternalComplianceInstanceID AS InternalInstanceID INTO #intOwn",
-    "FROM InternalComplianceAssignment ia JOIN #int i ON i.InternalInstanceID = ia.InternalComplianceInstanceID",
-    "WHERE ia.RoleID = 3 AND ia.UserID > 0;"
+    "-- Step 4. The report's groups: which due dates sit behind each row (L location, R risk, C category, O performer, D department, T type, A days overdue, I one compliance).",
+    "IF OBJECT_ID('tempdb..#grp') IS NOT NULL DROP TABLE #grp;",
+    "SELECT 'L-' + CAST(BranchID AS VARCHAR(20)) AS RowKey, ScheduledOnID INTO #grp FROM #due",
+    "UNION ALL SELECT 'R-' + CAST(RiskType AS VARCHAR(20)), ScheduledOnID FROM #due",
+    "UNION ALL SELECT 'C-' + CAST(CategoryID AS VARCHAR(20)), ScheduledOnID FROM #due",
+    "UNION ALL SELECT 'O-' + CAST(PerformerID AS VARCHAR(20)), ScheduledOnID FROM #due",
+    "UNION ALL SELECT 'D-' + CAST(DepartmentID AS VARCHAR(20)), ScheduledOnID FROM #due",
+    "UNION ALL SELECT 'T-' + CAST(IsChecklist AS VARCHAR(20)), ScheduledOnID FROM #due",
+    "UNION ALL SELECT CASE WHEN DaysPast <= 30 THEN 'A-1' WHEN DaysPast <= 60 THEN 'A-2' WHEN DaysPast <= 90 THEN 'A-3' WHEN DaysPast <= 180 THEN 'A-4' ELSE 'A-5' END, ScheduledOnID FROM #due WHERE IsOverdue = 1",
+    "UNION ALL SELECT 'I-' + CAST(InstanceID AS VARCHAR(20)), ScheduledOnID FROM #due;"
   ],
   "checks": [
-    { "id": "I1", "name": "Statutory obligations in the report", "compare": "totals|ScopedInstances",
-      "tables": "Step 1.",
-      "query": ["SELECT COUNT(*) AS Value FROM #stat;"] },
-    { "id": "I2", "name": "Internal obligations in the report", "compare": "totals|InternalInstances",
-      "tables": "Step 3.",
-      "query": ["SELECT COUNT(*) AS Value FROM #int;"] },
-    { "id": "I3", "name": "Statutory obligations overdue", "compare": "totals|StatutoryOverdueInstances",
+    {
+      "id": "I1",
+      "name": "Internal compliances in the report (each counted once)",
+      "compare": "totals|Compliances",
+      "tables": "Step 2.",
+      "query": [
+        "SELECT COUNT(DISTINCT InstanceID) AS Value FROM #due;"
+      ]
+    },
+    {
+      "id": "I2",
+      "name": "Total compliances (each due date counted once)",
+      "compare": "totals|TotalDueDates",
+      "tables": "Step 2.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due;"
+      ]
+    },
+    {
+      "id": "I3",
+      "name": "Overdue",
+      "compare": "totals|Overdue",
+      "tables": "Step 2: newest status is Open and the due date is before today. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due WHERE IsOverdue = 1;"
+      ]
+    },
+    {
+      "id": "I4",
+      "name": "Overdue percentage",
+      "compare": "totals|OverduePct",
+      "tables": "Overdue / total compliances. Live - can move between runs.",
+      "query": [
+        "SELECT CAST(CASE WHEN COUNT(*) = 0 THEN NULL ELSE 100.0 * SUM(IsOverdue) / COUNT(*) END AS DECIMAL(5,1)) AS Value FROM #due;"
+      ]
+    },
+    {
+      "id": "I5",
+      "name": "Pending For Review",
+      "compare": "totals|PendingForReview",
+      "tables": "Step 2, as the dashboard groups them. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due WHERE StatusId IN (2, 3, 11, 16, 18);"
+      ]
+    },
+    {
+      "id": "I6",
+      "name": "Rejected",
+      "compare": "totals|Rejected",
       "tables": "Step 2. Live - can move between runs.",
-      "query": ["SELECT COUNT(*) AS Value FROM #statOvd;"] },
-    { "id": "I4", "name": "Internal obligations overdue", "compare": "totals|InternalOverdueInstances",
-      "tables": "Step 4. Live - can move between runs.",
-      "query": ["SELECT COUNT(*) AS Value FROM #intOvd;"] },
-    { "id": "I5", "name": "Statutory share with no performer on the obligation itself (%)", "compare": "totals|StatutoryNoInstanceOwnerPct",
-      "tables": "Statutory obligations not in #statOwn / all statutory x 100. Blank when there is no statutory work.",
-      "query": ["SELECT CAST(CASE WHEN COUNT(*) = 0 THEN NULL ELSE 100.0 * SUM(CASE WHEN w.ComplianceInstanceID IS NULL THEN 1 ELSE 0 END) / COUNT(*) END AS DECIMAL(5,1)) AS Value",
-                "FROM #stat s LEFT JOIN #statOwn w ON w.ComplianceInstanceID = s.ComplianceInstanceID;"] },
-    { "id": "I6", "name": "Internal share with no performer (%)", "compare": "totals|InternalNoInstanceOwnerPct",
-      "tables": "Internal obligations not in #intOwn / all internal x 100. Blank when there is no internal work.",
-      "query": ["SELECT CAST(CASE WHEN COUNT(*) = 0 THEN NULL ELSE 100.0 * SUM(CASE WHEN w.InternalInstanceID IS NULL THEN 1 ELSE 0 END) / COUNT(*) END AS DECIMAL(5,1)) AS Value",
-                "FROM #int i LEFT JOIN #intOwn w ON w.InternalInstanceID = i.InternalInstanceID;"] },
-    { "id": "I7", "name": "Locations with statutory work", "compare": "totals|BranchesWithStatutory",
-      "tables": "Distinct locations in step 1.",
-      "query": ["SELECT COUNT(DISTINCT BranchID) AS Value FROM #stat;"] },
-    { "id": "I8", "name": "Locations with internal work", "compare": "totals|BranchesWithInternal",
-      "tables": "Distinct locations in step 3.",
-      "query": ["SELECT COUNT(DISTINCT BranchID) AS Value FROM #int;"] },
-
-    { "id": "B1", "name": "A location's statutory obligations", "compare": "row|StatutoryInstances",
-      "tables": "Step 1, this CustomerBranch.",
-      "query": ["SELECT COUNT(*) AS Value FROM #stat WHERE BranchID = {RowKey};"] },
-    { "id": "B2", "name": "A location's statutory obligations overdue", "compare": "row|StatutoryOverdue",
-      "tables": "Step 2, this CustomerBranch.",
-      "query": ["SELECT COUNT(*) AS Value FROM #stat s JOIN #statOvd o ON o.ComplianceInstanceID = s.ComplianceInstanceID WHERE s.BranchID = {RowKey};"] },
-    { "id": "B3", "name": "A location's statutory obligations with no performer on the obligation itself", "compare": "row|StatutoryNoInstanceOwner",
-      "tables": "Step 1 not in #statOwn, this CustomerBranch.",
-      "query": ["SELECT COUNT(*) AS Value FROM #stat s LEFT JOIN #statOwn w ON w.ComplianceInstanceID = s.ComplianceInstanceID",
-                "WHERE s.BranchID = {RowKey} AND w.ComplianceInstanceID IS NULL;"] },
-    { "id": "B4", "name": "A location's internal obligations", "compare": "row|InternalInstances",
-      "tables": "Step 3, this CustomerBranch.",
-      "query": ["SELECT COUNT(*) AS Value FROM #int WHERE BranchID = {RowKey};"] },
-    { "id": "B5", "name": "A location's internal obligations overdue", "compare": "row|InternalOverdue",
-      "tables": "Step 4, this CustomerBranch.",
-      "query": ["SELECT COUNT(*) AS Value FROM #int i JOIN #intOvd o ON o.InternalInstanceID = i.InternalInstanceID WHERE i.BranchID = {RowKey};"] },
-    { "id": "B6", "name": "A location's internal obligations with no performer", "compare": "row|InternalNoInstanceOwner",
-      "tables": "Step 3 not in #intOwn, this CustomerBranch.",
-      "query": ["SELECT COUNT(*) AS Value FROM #int i LEFT JOIN #intOwn w ON w.InternalInstanceID = i.InternalInstanceID",
-                "WHERE i.BranchID = {RowKey} AND w.InternalInstanceID IS NULL;"] },
-
-    { "id": "G1", "name": "Locations with statutory work but no internal work at all", "compare": "rowsFlagCount|internal_coverage_gap",
-      "tables": "Locations in step 1 that have nothing in step 3.",
-      "query": ["SELECT COUNT(DISTINCT BranchID) AS Value FROM #stat WHERE BranchID NOT IN (SELECT BranchID FROM #int);"] }
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due WHERE StatusId IN (6, 8);"
+      ]
+    },
+    {
+      "id": "I7",
+      "name": "In Progress",
+      "compare": "totals|InProgress",
+      "tables": "Step 2. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due WHERE StatusId = 10;"
+      ]
+    },
+    {
+      "id": "I8",
+      "name": "Upcoming or Due Today",
+      "compare": "totals|NotYetDue",
+      "tables": "Step 2: Open, due date today or later. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due WHERE StatusId = 1 AND IsOverdue = 0;"
+      ]
+    },
+    {
+      "id": "I9",
+      "name": "Closed Timely",
+      "compare": "totals|ClosedTimely",
+      "tables": "Step 2. Approved (7, 9) is timed by its closing date. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due WHERE (StatusId = 4 OR (StatusId IN (7, 9) AND ClosedOn <= DueDate));"
+      ]
+    },
+    {
+      "id": "I10",
+      "name": "Closed Delayed",
+      "compare": "totals|ClosedDelayed",
+      "tables": "Step 2. Approved (7, 9) is timed by its closing date. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due WHERE (StatusId = 5 OR (StatusId IN (7, 9) AND (ClosedOn IS NULL OR ClosedOn > DueDate)));"
+      ]
+    },
+    {
+      "id": "I11",
+      "name": "Not Applicable",
+      "compare": "totals|NotApplicable",
+      "tables": "Step 2. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due WHERE StatusId = 15;"
+      ]
+    },
+    {
+      "id": "I12",
+      "name": "Other statuses",
+      "compare": "totals|OtherStatus",
+      "tables": "Step 2: interim review, deviation and similar. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due WHERE StatusId NOT IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15, 16, 18);"
+      ]
+    },
+    {
+      "id": "I13",
+      "name": "Overdue by more than 90 days",
+      "compare": "totals|OverdueOver90Days",
+      "tables": "Step 2. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due WHERE IsOverdue = 1 AND DaysPast > 90;"
+      ]
+    },
+    {
+      "id": "I14",
+      "name": "Days since the oldest overdue due date",
+      "compare": "totals|OldestDaysOverdue",
+      "tables": "Step 2. Live - can move between runs.",
+      "query": [
+        "SELECT MAX(DaysPast) AS Value FROM #due WHERE IsOverdue = 1;"
+      ]
+    },
+    {
+      "id": "I15",
+      "name": "Compliances with two or more due dates that have passed",
+      "compare": "totals|CompliancesDueTwiceOrMore",
+      "tables": "Step 3.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #rep WHERE Passed >= 2;"
+      ]
+    },
+    {
+      "id": "I16",
+      "name": "Compliances overdue two or more times",
+      "compare": "totals|RepeatOverdueCompliances",
+      "tables": "Step 3. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #rep WHERE Overdue >= 2;"
+      ]
+    },
+    {
+      "id": "I17",
+      "name": "Due dates behind the repeat list",
+      "compare": "totals|RepeatOverdueDueDates",
+      "tables": "Step 3. Live - can move between runs.",
+      "query": [
+        "SELECT ISNULL(SUM(Overdue), 0) AS Value FROM #rep WHERE Overdue >= 2;"
+      ]
+    },
+    {
+      "id": "I18",
+      "name": "Compliances not completed on any passed due date",
+      "compare": "totals|NeverDoneCompliances",
+      "tables": "Step 3. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #rep WHERE Passed >= 2 AND Overdue = Passed;"
+      ]
+    },
+    {
+      "id": "I19",
+      "name": "Locations the user has internal access to",
+      "compare": "totals|LocationsWithAccess",
+      "tables": "Step 1.",
+      "query": [
+        "SELECT COUNT(DISTINCT BranchID) AS Value FROM #access;"
+      ]
+    },
+    {
+      "id": "I20",
+      "name": "Locations with internal compliances in the period",
+      "compare": "totals|LocationsWithDue",
+      "tables": "Step 2.",
+      "query": [
+        "SELECT COUNT(DISTINCT BranchID) AS Value FROM #due;"
+      ]
+    },
+    {
+      "id": "I21",
+      "name": "Locations with Overdue internal compliances",
+      "compare": "totals|LocationsWithOverdue",
+      "tables": "Step 2. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(DISTINCT BranchID) AS Value FROM #due WHERE IsOverdue = 1;"
+      ]
+    },
+    {
+      "id": "I22",
+      "name": "Performers",
+      "compare": "totals|Owners",
+      "tables": "Step 2.",
+      "query": [
+        "SELECT COUNT(DISTINCT PerformerID) AS Value FROM #due;"
+      ]
+    },
+    {
+      "id": "I23",
+      "name": "Performers with Overdue internal compliances",
+      "compare": "totals|OwnersWithOverdue",
+      "tables": "Step 2. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(DISTINCT PerformerID) AS Value FROM #due WHERE IsOverdue = 1;"
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "A row's total compliances",
+      "compare": "row|TotalDueDates",
+      "tables": "Step 4 joined to step 2, this row.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due d JOIN #grp g ON g.ScheduledOnID = d.ScheduledOnID WHERE g.RowKey = '{RowKey}';"
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "A row's Overdue",
+      "compare": "row|Overdue",
+      "tables": "Step 4 joined to step 2, this row. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due d JOIN #grp g ON g.ScheduledOnID = d.ScheduledOnID WHERE g.RowKey = '{RowKey}' AND d.IsOverdue = 1;"
+      ]
+    },
+    {
+      "id": "B3",
+      "name": "A row's Pending For Review",
+      "compare": "row|PendingForReview",
+      "tables": "Step 4 joined to step 2, this row. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due d JOIN #grp g ON g.ScheduledOnID = d.ScheduledOnID WHERE g.RowKey = '{RowKey}' AND d.StatusId IN (2, 3, 11, 16, 18);"
+      ]
+    },
+    {
+      "id": "B4",
+      "name": "A row's Closed Timely",
+      "compare": "row|ClosedTimely",
+      "tables": "Step 4 joined to step 2, this row. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due d JOIN #grp g ON g.ScheduledOnID = d.ScheduledOnID WHERE g.RowKey = '{RowKey}' AND (d.StatusId = 4 OR (d.StatusId IN (7, 9) AND d.ClosedOn <= d.DueDate));"
+      ]
+    },
+    {
+      "id": "B5",
+      "name": "A row's Closed Delayed",
+      "compare": "row|ClosedDelayed",
+      "tables": "Step 4 joined to step 2, this row. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due d JOIN #grp g ON g.ScheduledOnID = d.ScheduledOnID WHERE g.RowKey = '{RowKey}' AND (d.StatusId = 5 OR (d.StatusId IN (7, 9) AND (d.ClosedOn IS NULL OR d.ClosedOn > d.DueDate)));"
+      ]
+    },
+    {
+      "id": "B6",
+      "name": "A row's Overdue by more than 90 days",
+      "compare": "row|OverdueOver90Days",
+      "tables": "Step 4 joined to step 2, this row. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(*) AS Value FROM #due d JOIN #grp g ON g.ScheduledOnID = d.ScheduledOnID WHERE g.RowKey = '{RowKey}' AND d.IsOverdue = 1 AND d.DaysPast > 90;"
+      ]
+    },
+    {
+      "id": "B7",
+      "name": "A row's compliances (each counted once)",
+      "compare": "row|Compliances",
+      "tables": "Step 4 joined to step 2, this row.",
+      "query": [
+        "SELECT COUNT(DISTINCT d.InstanceID) AS Value FROM #due d JOIN #grp g ON g.ScheduledOnID = d.ScheduledOnID WHERE g.RowKey = '{RowKey}';"
+      ]
+    },
+    {
+      "id": "B8",
+      "name": "A row's compliances overdue two or more times",
+      "compare": "row|RepeatOverdueCompliances",
+      "tables": "Steps 3 and 4, this row. Live - can move between runs.",
+      "query": [
+        "SELECT COUNT(DISTINCT d.InstanceID) AS Value FROM #due d JOIN #grp g ON g.ScheduledOnID = d.ScheduledOnID JOIN #rep r ON r.InstanceID = d.InstanceID WHERE g.RowKey = '{RowKey}' AND r.Overdue >= 2;"
+      ]
+    }
   ]
 }

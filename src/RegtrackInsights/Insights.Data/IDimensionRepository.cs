@@ -102,12 +102,11 @@ public interface IDimensionRepository
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Internal vs statutory obligations - two populations, reconciled independently. BOTH are
-    /// scoped to the SAME caller-supplied [windowStart, windowEnd) window, each against its own
-    /// schedule table (statutory: ComplianceScheduleOn.ScheduleOn; internal:
-    /// InternalComplianceScheduledOn.ScheduledOn - two separate schema families). The deployed
-    /// usp_Insights_Dimension_Internal (sql/13) now REQUIRES @WindowStart / @WindowEnd; passing NULL
-    /// THROWs 51112.
+    /// [2026-12-16] Internal compliances only (Internal + Internal Checklist), by due date in
+    /// [windowStart, windowEnd), within the user's own internal access. Rows come per section
+    /// (location, risk, category, performer, department, days overdue, repeat overdue).
+    /// usp_Insights_Dimension_InternalOnly (sql/v7 file 14) REQUIRES @WindowStart / @WindowEnd;
+    /// passing NULL THROWs 51112.
     /// </summary>
     Task<DimensionResult<InternalControlTotals, InternalRow>> GetInternalAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default);

@@ -144,7 +144,7 @@ public sealed class NewWindowedDimensionsLabTest(ITestOutputHelper output)
         var (windowStart, windowEnd) = Window30Days();
         var repo = new SqlDimensionRepository(connectionString);
         var r = await repo.GetInternalAsync(UserId, TenantId, windowStart, windowEnd);
-        output.WriteLine($"[Internal] ScopedInstances={r.ControlTotals.ScopedInstances} SumOfRows={r.ControlTotals.SumOfRows}");
+        output.WriteLine($"[Internal] Compliances={r.ControlTotals.Compliances} TotalDueDates={r.ControlTotals.TotalDueDates}");
         AssertRealWindowedResult("Internal", r, windowStart, windowEnd);
     }
 

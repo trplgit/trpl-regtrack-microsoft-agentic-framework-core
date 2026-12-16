@@ -10,7 +10,7 @@ public sealed class ReportPeriodContextTests
         // The procedures' window end is exclusive (the day after the last day).
         var label = ReportPeriodContext.Describe("last_30_days", new DateTime(2026, 8, 29), new DateTime(2026, 9, 28));
 
-        Assert.Equal("Last 30 days · 29-08-2026 to 27-09-2026", label);
+        Assert.Equal("Last 30 days · 29-AUG-2026 to 27-SEP-2026", label);
     }
 
     [Fact]
@@ -18,7 +18,7 @@ public sealed class ReportPeriodContextTests
     {
         var label = ReportPeriodContext.Describe("q4", new DateTime(2027, 1, 1), new DateTime(2027, 4, 1));
 
-        Assert.Equal("Q4 FY2026-27 · 01-01-2027 to 31-03-2027", label);
+        Assert.Equal("Q4 FY2026-27 · 01-JAN-2027 to 31-MAR-2027", label);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class ReportPeriodContextTests
     [InlineData(null)]
     public void WindowedDimensionOrWholeReport_KeepsThePeriod(string? dimension)
     {
-        Assert.Equal("Q2 FY2026-27 · 01-07-2026 to 30-09-2026",
+        Assert.Equal("Q2 FY2026-27 · 01-JUL-2026 to 30-SEP-2026",
             ReportPeriodContext.DescribeFor(dimension, "q2", new DateTime(2026, 7, 1), new DateTime(2026, 10, 1)));
     }
 
@@ -55,8 +55,8 @@ public sealed class ReportPeriodContextTests
             AnalystNarrativeAgentRunContext("Act", new DateTime(2026, 8, 29), new DateTime(2026, 9, 28)));
 
         Assert.Contains($"\"run_date\":\"{DateTime.UtcNow:yyyy-MM-dd}\"", json);
-        Assert.Contains("29-08-2026", json);
-        Assert.Contains("27-09-2026", json);
+        Assert.Contains("29-AUG-2026", json);
+        Assert.Contains("27-SEP-2026", json);
     }
 
     private static object AnalystNarrativeAgentRunContext(string dim, DateTime ws, DateTime we) =>
@@ -65,7 +65,7 @@ public sealed class ReportPeriodContextTests
     [Fact]
     public void UnknownPeriodName_StillShowsTheRealRange()
     {
-        Assert.Equal("01-09-2026 to 30-09-2026", ReportPeriodContext.Describe("custom", new DateTime(2026, 9, 1), new DateTime(2026, 10, 1)));
+        Assert.Equal("01-SEP-2026 to 30-SEP-2026", ReportPeriodContext.Describe("custom", new DateTime(2026, 9, 1), new DateTime(2026, 10, 1)));
     }
 
     [Theory]
@@ -73,7 +73,7 @@ public sealed class ReportPeriodContextTests
     [InlineData("ForwardRisk")]
     public void Next90Days_ShowsRealDates_FromTheProceduresOwnAsOfDate(string dimension)
     {
-        Assert.Equal("Next 90 days · 15-12-2026 to 15-03-2027",
+        Assert.Equal("Next 90 days · 15-DEC-2026 to 15-MAR-2027",
             ReportPeriodContext.DescribeNext90Days(dimension, """{"CustomerID":1,"AsOfUtc":"2026-12-15T18:00:00"}"""));
     }
 

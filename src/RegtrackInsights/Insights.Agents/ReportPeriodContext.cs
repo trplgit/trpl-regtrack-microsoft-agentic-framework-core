@@ -5,7 +5,7 @@ namespace Insights.Agents;
 
 /// <summary>
 /// [ADDED 2026-09-27] The report's period, ready to print in the report header ("Last 30 days ·
-/// 29-08-2026 to 27-09-2026"), carried from RenderHtmlActivity down to the render agent's payload
+/// 29-AUG-2026 to 27-SEP-2026"), carried from RenderHtmlActivity down to the render agent's payload
 /// (<c>report_period</c>) without changing <c>IReportHtmlAgent.RenderAsync</c>'s shape - same
 /// AsyncLocal-per-activity-call pattern as <see cref="LangfuseSessionContext"/>. Built in code
 /// from the real window so the model never has to work out (or invent) a date range. Null when
@@ -26,7 +26,7 @@ public static class ReportPeriodContext
     }
 
     /// <summary>
-    /// "Last 30 days · 29-08-2026 to 27-09-2026", "Q1 FY2026-27 · 01-04-2026 to 30-06-2026".
+    /// "Last 30 days · 29-AUG-2026 to 27-SEP-2026", "Q1 FY2026-27 · 01-APR-2026 to 30-JUN-2026".
     /// <paramref name="windowEnd"/> is exclusive (the day after the last day), as the procedures use it.
     /// </summary>
     public static string? Describe(string? period, DateTime? windowStart, DateTime? windowEnd)
@@ -88,6 +88,15 @@ public static class ReportPeriodContext
             return null;
         }
     }
+
+    /// <summary>
+    /// [ADDED 2026-12-16] Names the Compliance Types the numbers hold, after the period, so a reader can
+    /// pick the same ones in RegTrack. Only for the dimensions in <see cref="ComplianceTypeScope"/>.
+    /// </summary>
+    public static string? WithComplianceTypes(string? dimensionName, string? label) =>
+        label is not null && ComplianceTypeScope.LabelFor(dimensionName) is { } types
+            ? $"{label} · {types}"
+            : label;
 
     /// <summary>Indian financial year: 1 April - 31 March.</summary>
     private static int FyStartYear(DateTime d) => d.Month >= 4 ? d.Year : d.Year - 1;

@@ -54,6 +54,7 @@ public sealed class ReadOnlySqlFetchTool
     private readonly int customerId;
     private readonly DateTime? windowStart;
     private readonly DateTime? windowEnd;
+    private readonly string scopeFunction;
     private int callCount;
 
     public int CallsMade => callCount;
@@ -68,8 +69,12 @@ public sealed class ReadOnlySqlFetchTool
     /// population, disagreeing with the very report data it was cross-checking against. Same
     /// estate-definition-consistency reasoning CLAUDE.md already documents elsewhere.
     /// </summary>
-    public ReadOnlySqlFetchTool(string connectionString, int userId, int customerId, DateTime? windowStart = null, DateTime? windowEnd = null)
+    public ReadOnlySqlFetchTool(string connectionString, int userId, int customerId, DateTime? windowStart = null, DateTime? windowEnd = null, string? dimensionName = null)
     {
+        // [ADDED 2026-12-16] #scoped must hold the same compliance types as the dimension's own rows. Both names are constants - never text from the model or the request.
+        scopeFunction = Insights.Domain.ComplianceTypeScope.CountsAllFour(dimensionName)
+            ? "dbo.tvfInsightsScopedInstancesAllTypes"
+            : "dbo.tvfInsightsScopedInstances";
         this.connectionString = connectionString;
         this.userId = userId;
         this.customerId = customerId;
@@ -172,7 +177,7 @@ public sealed class ReadOnlySqlFetchTool
                        ci.DepartmentID, d.Name AS DepartmentName,
                        o.HasInstanceOwner, o.HasScheduleOwner, o.NoInstanceOwner, o.NoOwnerAnywhere, o.OwnerClass
                 INTO #scoped
-                FROM dbo.tvfInsightsScopedInstances(@UserID, @CustomerID) s
+                FROM {scopeFunction}(@UserID, @CustomerID) s
                 LEFT JOIN CustomerBranch cb ON cb.ID = s.BranchID
                 LEFT JOIN ComplianceInstance ci ON ci.ID = s.ComplianceInstanceID
                 LEFT JOIN Department d ON d.ID = ci.DepartmentID
