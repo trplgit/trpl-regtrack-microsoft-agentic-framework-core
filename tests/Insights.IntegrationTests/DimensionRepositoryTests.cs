@@ -196,15 +196,14 @@ public sealed class DimensionRepositoryTests
     }
 
     /// <summary>
-    /// [TRAP] Internal reconciles two independent populations (statutory and internal) - a
-    /// tenant can legitimately have zero internal obligations (InternalAbsentEntirely = true)
+    /// [TRAP] A user can legitimately have no internal access, or nothing due in the period,
     /// without that being a scope or reconciliation failure.
     /// </summary>
     [Fact]
-    public async Task GetInternalAsync_HandlesInternalAbsentEntirelyWithoutThrowing()
+    public async Task GetInternalAsync_HandlesNothingToShowWithoutThrowing()
     {
         var result = await Repository.GetInternalAsync(userId: 38, customerId: 29, windowStart: WindowStart, windowEnd: WindowEnd);
 
-        Assert.True(result.ControlTotals.ScopedInstances >= 0);
+        Assert.True(result.ControlTotals.TotalDueDates >= 0);
     }
 }

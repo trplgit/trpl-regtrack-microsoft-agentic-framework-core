@@ -186,14 +186,13 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     /*  [FIX 2026-09-25] Moved off the clean errorBase/+1/+2 convenience overload - the new
         window-guard code (51112) lands exactly on InternalErrorBase+2, which the convenience
         overload reserves for dictionary-gap. Internal has no real dictionary-gap code of its
-        own. Its existing reconciliation code (51111) is reused for two distinct conditions
-        (statutory sums, internal sums) - a separate, pre-existing "one code two conditions" trap
-        (CLAUDE.md Sec.5b) left as-is here since fixing it is unrelated to windowing; only the
-        window guard is new.                                                                     */
+        own.
+        [2026-12-16] Reads usp_Insights_Dimension_InternalOnly (sql/v7 file 14): internal compliances
+        only. The old procedure stays in the database for workers built before this.             */
     public Task<DimensionResult<InternalControlTotals, InternalRow>> GetInternalAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
         ExecuteAsync<InternalControlTotals, InternalRow>(
-            "Internal", "dbo.usp_Insights_Dimension_Internal",
+            "Internal", "dbo.usp_Insights_Dimension_InternalOnly",
             scopeDeniedCode: InternalErrorBase,
             reconciliationCodes: [InternalErrorBase + 1, InternalErrorBase + 2],
             dictionaryGapCodes: [],

@@ -229,7 +229,7 @@ public sealed class UatTestDataManualTests(ITestOutputHelper output)
         {
             "usp_Insights_Dimension_Location", "usp_Insights_Dimension_Entity", "usp_Insights_Dimension_Risk",
             "usp_Insights_Dimension_Nature", "usp_Insights_Dimension_Departments", "usp_Insights_Dimension_Act",
-            "usp_Insights_Dimension_Users", "usp_Insights_Dimension_Internal", "usp_Insights_Dimension_Event",
+            "usp_Insights_Dimension_Users", "usp_Insights_Dimension_InternalOnly", "usp_Insights_Dimension_Event",
             "usp_Insights_Dimension_Licence", "usp_Insights_Dimension_BacklogAging", "usp_Insights_Dimension_TimelinessFY",
             "usp_Insights_Dimension_ForwardPipeline", "usp_Insights_Dimension_EvidenceIntegrity",
         };

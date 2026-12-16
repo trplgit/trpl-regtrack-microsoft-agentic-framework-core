@@ -16,6 +16,16 @@ public static partial class TenantMemorySections
     [GeneratedRegex(@"^## (?<name>.+?)\r?$", RegexOptions.Multiline)]
     private static partial Regex HeadingPattern();
 
+    /// <summary>
+    /// [2026-12-16] The Internal report used to compare statutory with internal compliances; it is now about internal
+    /// compliances only. Notes saved before that mention statutory figures and must not reach the new report. They are
+    /// dropped whole: the next run saves a fresh section.
+    /// </summary>
+    public static string OfCurrentDefinition(string dimension, string section) =>
+        Insights.Domain.ComplianceTypeScope.IsInternalOnly(dimension) && section.Contains("statutory", StringComparison.OrdinalIgnoreCase)
+            ? ""
+            : section;
+
     /// <summary>Returns the body text under "## {dimensionName}" (trimmed), or "" if the document
     /// is empty or that heading is absent - both are the normal, expected first-run case, not an
     /// error.</summary>

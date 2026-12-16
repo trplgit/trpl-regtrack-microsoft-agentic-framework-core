@@ -215,7 +215,10 @@ across states), `emerging_law_adoption_lag`, `regulator_concentration`.
 
 ---
 
-## 7. Statutory vs Internal
+## 7. Internal (was: Statutory vs Internal)
+
+> **[2026-12-16]** Changed on request: the report covers internal compliances only. See
+> `METRIC_CALCULATION_REFERENCE.md` 4.8. The text below is the earlier design.
 
 > **[LOCKED]** A **full dimension** — internal is a first-class population, not a
 > comparison block.

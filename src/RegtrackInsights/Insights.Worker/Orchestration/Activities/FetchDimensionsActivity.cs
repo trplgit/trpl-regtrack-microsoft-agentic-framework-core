@@ -232,8 +232,7 @@ public sealed class FetchDimensionsActivity(
             }
         }
         // [ADDED 2026-09-25] Internal now requires a real caller-supplied window too - same
-        // no-fallback rule, applied to BOTH its populations (statutory and internal) via the same
-        // single window - see sql/13's own header note.
+        // no-fallback rule. [2026-12-16] Internal compliances only (sql/v7 file 14).
         if (IsRequested("Internal"))
         {
             if (input is { WindowStart: { } intWs, WindowEnd: { } intWe })

@@ -8,7 +8,7 @@ namespace Insights.Presentation;
 /// <summary>
 /// [ADDED 2026-12-15] Two things testers reported that a prompt rule alone cannot guarantee:
 ///  - dates printed as 2026-04-01 (copied from SQL labels). Every ISO date in the page's visible text
-///    becomes DD-MM-YYYY. Scripts, styles and tag attributes are never touched - page scripts may
+///    becomes DD-MMM-YYYY (01-APR-2026), and so does a day-first 01-04-2026, the format used before 2026-12-16. Scripts, styles and tag attributes are never touched - page scripts may
 ///    parse ISO dates. Written-out dates ("12 March 1990") are left alone: they can be part of an Act's name.
 ///  - two tooltips at once. A chart's own SVG title is shown by the browser as a native tooltip on
 ///    top of the page's tooltip. The title's text moves to aria-label, which screen readers use and
@@ -19,10 +19,12 @@ public static partial class ReaderFormatFixer
 {
     public static string Fix(string html) => MoveChartTitles(FixDates(html));
 
+    private static readonly string[] IsoOrDayFirst = ["yyyy-MM-dd", "dd-MM-yyyy"];
+
     internal static string FixDates(string html) =>
         NotTextOrIsoDate().Replace(html, m =>
             m.Groups["date"].Success
-            && DateTime.TryParseExact(m.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            && DateTime.TryParseExact(m.Value, IsoOrDayFirst, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
                 ? ReaderDate.Text(d)
                 : m.Value);
 
@@ -40,7 +42,7 @@ public static partial class ReaderFormatFixer
         });
 
     // Scripts, styles and whole tags are matched first (and returned as they are), so only text is left for the date.
-    [GeneratedRegex(@"<(script|style)\b[^>]*>.*?</\1\s*>|<[^>]*>|(?<date>(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-]))", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"<(script|style)\b[^>]*>.*?</\1\s*>|<[^>]*>|(?<date>(?<![\w-])(?:\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})(?![\w-]))", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex NotTextOrIsoDate();
 
     [GeneratedRegex(@"(<script\b[^>]*>.*?</script\s*>)", RegexOptions.Singleline | RegexOptions.IgnoreCase)]

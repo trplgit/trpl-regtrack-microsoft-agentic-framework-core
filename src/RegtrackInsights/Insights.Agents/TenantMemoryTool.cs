@@ -106,7 +106,7 @@ public sealed class TenantMemoryTool
                 return result;
 
             foreach (var dimension in AllowedDimensions)
-                result[dimension] = TenantMemorySections.ExtractSection(current.Content, dimension);
+                result[dimension] = TenantMemorySections.OfCurrentDefinition(dimension, TenantMemorySections.ExtractSection(current.Content, dimension));
         }
         catch
         {

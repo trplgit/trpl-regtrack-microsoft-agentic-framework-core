@@ -200,9 +200,11 @@ public sealed class MafAnalystNarrativeAgent(
         var tools = new List<AITool>();
 
         ReadOnlySqlFetchTool? sqlTool = null;
-        if (readOnlySqlConnectionString is not null && userId is not null && customerId is not null)
+        // [2026-12-16] #scoped holds statutory compliances, so the Internal report must not be given it.
+        if (readOnlySqlConnectionString is not null && userId is not null && customerId is not null
+            && !ComplianceTypeScope.IsInternalOnly(dimensionName))
         {
-            sqlTool = new ReadOnlySqlFetchTool(readOnlySqlConnectionString, userId.Value, customerId.Value, windowStart, windowEnd);
+            sqlTool = new ReadOnlySqlFetchTool(readOnlySqlConnectionString, userId.Value, customerId.Value, windowStart, windowEnd, dimensionName);
 
             // [ADDED 2026-09-22] onSqlToolInvoked is a diagnostic-only hook (null in every real
             // production DI registration today) - a caller that wants to SEE whether the model

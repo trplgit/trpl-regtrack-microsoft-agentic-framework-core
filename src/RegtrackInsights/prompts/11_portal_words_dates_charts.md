@@ -1,4 +1,4 @@
-# Portal words, dates and charts (v1, 2026-12-15) - applies to every report
+# Portal words, dates and charts (v1, 2026-12-15; dates and statuses changed 2026-12-16) - applies to every report
 
 This section is added after the instructions above by the code. **Where it disagrees with anything above,
 this section wins.** It changes only words, date format and how charts are drawn. It never changes a
@@ -32,6 +32,13 @@ can be found in the portal's Dashboard and Detailed Report under the same name.
 | Nature not set | no usable nature, untagged, carrying no nature, unclassified |
 | possible imprisonment | personal liability, prison-term exposure, criminal exposure |
 
+**Nature and Internal reports only:** the reader's label for the number of due dates counted is **"Total compliances"**, not
+"compliances due" and not "Compliances counted". Use it everywhere that number is named: tiles, tables, axis
+titles, tooltips, percentage pop-ups ("Total compliances (Returns)") and section titles ("Total Compliances by
+Nature", "Total Compliances by Location"). It is the same number as before: one compliance with 3 due dates in the period counts as 3. Say that
+once, in the "i" panel of the first chart that shows it. Never use "Total compliances" for `ScopedInstances` (Nature) or `Compliances` (Internal);
+that number stays "assigned compliances". Every other report keeps "compliances due".
+
 A status is always spelled and capitalised exactly as above. "Reporting window" stays as the label of the
 box at the top of the page; everywhere else say "period".
 
@@ -51,16 +58,16 @@ box at the top of the page; everywhere else say "period".
 
 ## 3. Dates
 
-- Every date a reader sees is **DD-MM-YYYY**: `01-04-2026`. This includes sentences, the box at the top, chart
-  axes, tooltips, tables, the "i" panels, and "Generated" at the bottom. Never `2026-04-01`, `1 Apr 2026`
+- Every date a reader sees is **DD-MMM-YYYY**, the month as three CAPITAL letters: `01-APR-2026`. This includes sentences, the box at the top, chart
+  axes, tooltips, tables, the "i" panels, and "Generated" at the bottom. Never `2026-04-01`, `01-04-2026`, `01-Apr-2026`, `1 Apr 2026`
   or `April 1, 2026`.
-- A range is `01-04-2026 to 30-06-2026`. Both days are included.
+- A range is `01-APR-2026 to 30-JUN-2026`. Both days are included.
 - When the input has `report_period.label`, the first line of the box at the top is "Reporting window: " +
   that label, copied exactly, on every report - also where the instructions above say there is no period.
 - The reporting window's dates appear **once**, in the box at the top. Do not repeat them in that box's second
   line, in the sections or in the notes. Say "in this period".
 - A financial year stays as `FY2026-27`.
-- A page script that prints a date prints it in the same format.
+- A page script that prints a date prints it in the same format (JAN, FEB, MAR, APR, MAY, JUN, JUL, AUG, SEP, OCT, NOV, DEC).
 
 ## 4. Every chart can be read without help
 

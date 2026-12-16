@@ -210,9 +210,9 @@ public static class PaidReportAgentsRegistration
                 // [ADDED 2026-10-27] v5 on Risk/Nature/Internal - "no vague umbrella labels, say each
                 // fact once", the rule the live dimensions got 2026-09-29 (Internal also gets the
                 // due-date counting note for sql/v2/44). v4 files stay untouched.
-                ["Risk"] = Build("Risk", "02_composition_freehand_risk_v6.md"),
-                ["Nature"] = Build("Nature", "02_composition_freehand_nature_v6.md"),
-                ["Internal"] = Build("Internal", "02_composition_freehand_internal_v5.md"),
+                ["Risk"] = Build("Risk", "02_composition_freehand_risk_v7.md"),
+                ["Nature"] = Build("Nature", "02_composition_freehand_nature_v7.md"),
+                ["Internal"] = Build("Internal", "02_composition_freehand_internal_v7.md"),
                 // [ADDED 2026-09-25] v2 - same real "window" data_quality fix as Act above.
                 // [ADDED 2026-10-27] v4 - Event rebuilt on RegTrack's Event Based tabs (sql/v2/45): overdue
                 // event-triggered due dates by event type; carries every live-dimension rule. v3 untouched.
@@ -230,10 +230,10 @@ public static class PaidReportAgentsRegistration
                 // infra; ForwardPipeline/ForwardRisk already occurrence-split by original design).
                 ["TimelinessFY"] = Build("TimelinessFY", "02_composition_freehand_timelinessfy.md"),
                 ["ForwardPipeline"] = Build("ForwardPipeline", "02_composition_freehand_forwardpipeline_v2.md"),
-                ["EvidenceIntegrity"] = Build("EvidenceIntegrity", "02_composition_freehand_evidenceintegrity.md"),
+                ["EvidenceIntegrity"] = Build("EvidenceIntegrity", "02_composition_freehand_evidenceintegrity_v2.md"),
                 // [ADDED 2026-10-27] v2 - CleanAtRisk = branch stress only (ownership factors retired, sql/v2/48).
-                ["ForwardRisk"] = Build("ForwardRisk", "02_composition_freehand_forwardrisk_v2.md"),
-                ["CoverageGaps"] = Build("CoverageGaps", "02_composition_freehand_coveragegaps.md"),
+                ["ForwardRisk"] = Build("ForwardRisk", "02_composition_freehand_forwardrisk_v3.md"),
+                ["CoverageGaps"] = Build("CoverageGaps", "02_composition_freehand_coveragegaps_v2.md"),
             };
         });
 
@@ -463,13 +463,13 @@ public static class PaidReportAgentsRegistration
                 // field table - the same changes the live dimensions got 2026-09-29/30.
                 ["dimension_selection:Risk"] = Build(
                     "DimensionSelectionRiskReportHtmlAgent", "Renders a freehand-composed Risk insight as self-contained HTML.",
-                    "05_report_html_dimension_selection_risk_v6.md", freehandModel),
+                    "05_report_html_dimension_selection_risk_v7.md", freehandModel),
                 ["dimension_selection:Nature"] = Build(
                     "DimensionSelectionNatureReportHtmlAgent", "Renders a freehand-composed Nature-of-compliance insight as self-contained HTML.",
-                    "05_report_html_dimension_selection_nature_v6.md", freehandModel),
+                    "05_report_html_dimension_selection_nature_v7.md", freehandModel),
                 ["dimension_selection:Internal"] = Build(
-                    "DimensionSelectionInternalReportHtmlAgent", "Renders a freehand-composed Statutory-vs-Internal insight as self-contained HTML.",
-                    "05_report_html_dimension_selection_internal_v6.md", freehandModel),
+                    "DimensionSelectionInternalReportHtmlAgent", "Renders a freehand-composed Internal-compliance insight as self-contained HTML.",
+                    "05_report_html_dimension_selection_internal_v8.md", freehandModel),
                 // [ADDED 2026-09-25] v2 - same real "window" data_quality fix as Act above.
                 ["dimension_selection:Event"] = Build(
                     "DimensionSelectionEventReportHtmlAgent", "Renders a freehand-composed Event-triggered-compliance insight as self-contained HTML.",
@@ -485,13 +485,13 @@ public static class PaidReportAgentsRegistration
                     "05_report_html_dimension_selection_forwardpipeline_v3.md", freehandModel),
                 ["dimension_selection:EvidenceIntegrity"] = Build(
                     "DimensionSelectionEvidenceIntegrityReportHtmlAgent", "Renders a freehand-composed EvidenceIntegrity insight as self-contained HTML.",
-                    "05_report_html_dimension_selection_evidenceintegrity.md", freehandModel),
+                    "05_report_html_dimension_selection_evidenceintegrity_v2.md", freehandModel),
                 ["dimension_selection:ForwardRisk"] = Build(
                     "DimensionSelectionForwardRiskReportHtmlAgent", "Renders a freehand-composed ForwardRisk insight as self-contained HTML.",
-                    "05_report_html_dimension_selection_forwardrisk.md", freehandModel),
+                    "05_report_html_dimension_selection_forwardrisk_v2.md", freehandModel),
                 ["dimension_selection:CoverageGaps"] = Build(
                     "DimensionSelectionCoverageGapsReportHtmlAgent", "Renders a freehand-composed CoverageGaps insight as self-contained HTML.",
-                    "05_report_html_dimension_selection_coveragegaps.md", freehandModel),
+                    "05_report_html_dimension_selection_coveragegaps_v2.md", freehandModel),
             };
         });
 
@@ -531,7 +531,7 @@ public static class PaidReportAgentsRegistration
 
     /// <summary>
     /// [ADDED 2026-12-15] A prompt whose words reach the reader, plus the shared rules every report
-    /// follows: the portal's own words, DD-MM-YYYY dates, readable axes, one tooltip. One file instead
+    /// follows: the portal's own words, DD-MMM-YYYY dates, readable axes, one tooltip. One file instead
     /// of the same text copied into ~30 prompts.
     /// </summary>
     private static string LoadReaderPromptSync(IServiceProvider sp, string fileName) =>

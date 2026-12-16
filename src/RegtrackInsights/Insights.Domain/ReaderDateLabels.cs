@@ -1,7 +1,7 @@
 namespace Insights.Domain;
 
 /// <summary>
-/// [ADDED 2026-12-15] Puts reader dates (DD-MM-YYYY, last day INCLUDED) on the two dimensions whose
+/// [ADDED 2026-12-15] Puts reader dates (DD-MMM-YYYY, last day INCLUDED) on the two dimensions whose
 /// dates come out of the data itself. Words only - no count or percentage is touched.
 /// </summary>
 public static class ReaderDateLabels

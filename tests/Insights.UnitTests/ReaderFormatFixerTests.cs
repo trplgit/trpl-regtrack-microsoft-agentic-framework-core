@@ -7,7 +7,11 @@ public sealed class ReaderFormatFixerTests
 {
     [Fact]
     public void IsoDates_InVisibleText_BecomeDayMonthYear() =>
-        Assert.Equal("<p>01-04-2026 to 30-06-2026</p>", ReaderFormatFixer.Fix("<p>2026-04-01 to 2026-06-30</p>"));
+        Assert.Equal("<p>01-APR-2026 to 30-JUN-2026</p>", ReaderFormatFixer.Fix("<p>2026-04-01 to 2026-06-30</p>"));
+
+    [Fact]
+    public void DayFirstNumericDates_BecomeTheReaderFormat() =>
+        Assert.Equal("<p>01-APR-2026 to 30-JUN-2026</p>", ReaderFormatFixer.Fix("<p>01-04-2026 to 30-06-2026</p>"));
 
     [Theory]
     [InlineData("<script>const d = '2026-04-01';</script>")]
@@ -31,7 +35,7 @@ public sealed class ReaderFormatFixerTests
 
     [Fact]
     public void ReaderDates_AreNotReportedAsInventedNumbers() =>
-        Assert.Equal("421", Assert.Single(ReportClaimExtractor.ExtractNumbers("421 overdue, 15-12-2026 to 31-03-2027")));
+        Assert.Equal("421", Assert.Single(ReportClaimExtractor.ExtractNumbers("421 overdue, 15-DEC-2026 to 31-MAR-2027")));
 
     [Fact]
     public void ForwardPipelineRows_CarryTheirRealDates_AndDoNotHideInventedNumbers()
@@ -39,9 +43,9 @@ public sealed class ReaderFormatFixerTests
         var row = Assert.Single(ForwardPipelineRow.WithDates(
             [new ForwardPipelineRow { WindowLabel = "15-30d", MinDaysOut = 15, MaxDaysOut = 30, DueCount = 21 }], new DateTime(2026, 12, 15, 18, 0, 0)));
 
-        Assert.Equal("30-12-2026", row.DueFrom);
-        Assert.Equal("14-01-2027", row.DueTo);
-        Assert.Empty(ReportClaimExtractor.NumbersToIgnore("""[{"DueFrom":"30-12-2026"}]"""));
+        Assert.Equal("30-DEC-2026", row.DueFrom);
+        Assert.Equal("14-JAN-2027", row.DueTo);
+        Assert.Empty(ReportClaimExtractor.NumbersToIgnore("""[{"DueFrom":"30-DEC-2026"}]"""));
     }
 
     [Fact]
@@ -55,10 +59,10 @@ public sealed class ReaderFormatFixerTests
                 [new DataQualityNote { Issue = "window", Detail = "one year earlier (2025-04-01 to 2025-07-01)." }]),
             new DateTime(2026, 4, 1), new DateTime(2026, 7, 1));
 
-        Assert.Equal("01-04-2026 to 30-06-2026", r.ControlTotals.CurrentFyLabel);
-        Assert.Equal("01-04-2025 to 30-06-2025", Assert.Single(r.Rows).FYLabel);
+        Assert.Equal("01-APR-2026 to 30-JUN-2026", r.ControlTotals.CurrentFyLabel);
+        Assert.Equal("01-APR-2025 to 30-JUN-2025", Assert.Single(r.Rows).FYLabel);
         Assert.Equal(99, r.Rows[0].CompletedEvents);
-        Assert.Equal("01-04-2026 to 30-06-2026", Assert.Single(r.Assertions).ScopeLabel);
-        Assert.Equal("one year earlier (01-04-2025 to 30-06-2025).", Assert.Single(r.DataQuality).Detail);
+        Assert.Equal("01-APR-2026 to 30-JUN-2026", Assert.Single(r.Assertions).ScopeLabel);
+        Assert.Equal("one year earlier (01-APR-2025 to 30-JUN-2025).", Assert.Single(r.DataQuality).Detail);
     }
 }

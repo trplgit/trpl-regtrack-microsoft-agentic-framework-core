@@ -39,7 +39,7 @@ public static partial class PartialDimensionPlaceholder
         ["Departments"] = "departmental-ownership",
         ["Act"] = "applicable-Acts",
         ["Users"] = "user-workload",
-        ["Internal"] = "internal-vs-statutory",
+        ["Internal"] = "internal-compliance",
         ["Event"] = "event-triggered-compliance",
     };
 

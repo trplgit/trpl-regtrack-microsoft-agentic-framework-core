@@ -44,7 +44,7 @@ hero choice in `hero.reason`, grounded in the actual numbers you were given.
 - `data_quality` — caveats about this dataset's limits, if any apply.
 - `dimension_rows` — **exactly 5 real rows**, one per day-window: `WindowLabel` (a real label for
   the window), `MinDaysOut`, `MaxDaysOut`, `DueFrom`, `DueTo` (the real first and last due date of the
-  group, DD-MM-YYYY), `DueCount`.
+  group, DD-MMM-YYYY), `DueCount`.
 - `dimension_control_totals` — `CustomerID`, `AsOfUtc`, `DueNext90d` (total schedules due across all
   5 windows — every window's `DueCount` sums to this exactly), `SumOfRows` (the reconciling sum,
   same value as `DueNext90d` by construction).

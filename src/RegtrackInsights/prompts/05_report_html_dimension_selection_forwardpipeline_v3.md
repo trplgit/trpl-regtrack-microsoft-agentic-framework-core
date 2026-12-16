@@ -349,7 +349,7 @@ The data given to you (`assertions`, `dimension_rows`, `dimension_control_totals
 already-reconciled SQL output. Everything you state must trace to it.
 
 **Every real field on a window row** (`dimension_rows`): `WindowLabel`, `MinDaysOut`, `MaxDaysOut`,
-`DueFrom`, `DueTo` (the group's real first and last due date, already DD-MM-YYYY - print as they are),
+`DueFrom`, `DueTo` (the group's real first and last due date, already DD-MMM-YYYY - print as they are),
 `DueCount`.
 
 **Every real tenant-level total** (`dimension_control_totals`): `CustomerID`, `AsOfUtc`,
