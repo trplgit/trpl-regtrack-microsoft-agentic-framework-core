@@ -244,13 +244,12 @@ Corroborated in production: 98.7% of imprisonment-bearing instances carry
 
 `NatureId, NatureName, IsRetired, Instances, Overdue, OverduePct, Ownerless,
 ImprisonmentInstances, ImprisonmentOverdue, CriticalInstances, BranchesCovered,
-PenaltyBearingInstances, FinancialPenaltyInstances, ClosureRiskInstances,
+PenaltyRecordedInstances, PenaltyAmount, InterestAmount, PenaltyAndInterestAmount,
 ImprisonmentSharePct, OverdueRank`
 
-- `FinancialPenaltyInstances` — has any of `VariableAmountPerDay/PerMonth/
-  PerInstance/Percent`.
-- `ClosureRiskInstances` — `IsForcefulClosure = 1` (plant shutdown risk).
-  **Under-populated in production** — treat 0 as a data gap, not as "no risk".
+- `PenaltyRecordedInstances` — due dates whose newest transaction has
+  `ComplianceTransaction.Penalty` or `Interest` above 0 (sql/v7 13). The three
+  amounts are those two columns, summed. 0 means nothing recorded, not "no penalty".
 - `CategorisedInstances` + `UntaggedInstances` = estate. Rows cover only
   instances **with** a nature (§5.1).
 
@@ -314,7 +313,14 @@ CompletedEvents, OnTimeEvents, OnTimePct, QuadrantOverlay`
 - Deactivated users (`IsActive = 0`, `IsDeleted = 0`) holding live work are
   **kept and flagged**, never filtered out. That is the finding.
 
-### 4.8 Statutory vs Internal (`13`) — grain: one row per branch, both populations
+### 4.8 Internal (`sql/v7-detailed-report-parity/14`) — grain: one row per item per section
+
+**[2026-12-16]** Internal compliances only, counted by due date. Sections: ComplianceType, Location, Risk, Category, Owner,
+Department (each adds up to `TotalDueDates`), DaysOverdue (adds up to `Overdue`) and RepeatOverdue (a list, at most 50).
+Repeat overdue = a compliance with two or more due dates in the period still overdue. The text below describes the earlier
+version that compared both types.
+
+#### Earlier version (`13`, until sql/v7 file 04) — one row per branch, both populations
 
 `BranchID, BranchName, ApexName, StatutoryInstances, StatutoryOverdue,
 StatutoryOwnerless, InternalInstances, InternalOverdue, InternalOwnerless,
