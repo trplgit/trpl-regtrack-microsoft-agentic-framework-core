@@ -225,6 +225,10 @@ public sealed record NatureControlTotals
     public decimal? PenaltyAmount { get; init; }
     public decimal? InterestAmount { get; init; }
     public decimal? PenaltyAndInterestAmount { get; init; }
+    /// <summary>[ADDED 2026-12-17] Entered in RegTrack but not submitted yet (sql/v7 16); never part of the amounts
+    /// above. Null from an older procedure, whose amounts above still mix both.</summary>
+    public int? PenaltyPendingInstances { get; init; }
+    public decimal? PenaltyPendingAmount { get; init; }
 }
 
 public sealed record NatureRow
@@ -253,6 +257,10 @@ public sealed record NatureRow
     public decimal? PenaltyAmount { get; init; }
     public decimal? InterestAmount { get; init; }
     public decimal? PenaltyAndInterestAmount { get; init; }
+    /// <summary>[ADDED 2026-12-17] Entered in RegTrack but not submitted yet (sql/v7 16); never part of the amounts
+    /// above. Null from an older procedure, whose amounts above still mix both.</summary>
+    public int? PenaltyPendingInstances { get; init; }
+    public decimal? PenaltyPendingAmount { get; init; }
     public decimal? ImprisonmentSharePct { get; init; }
     public int? OverdueRank { get; init; }
     public string? Flags { get; init; }

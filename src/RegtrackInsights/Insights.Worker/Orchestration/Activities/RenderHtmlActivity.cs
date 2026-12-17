@@ -143,10 +143,11 @@ public sealed class RenderHtmlActivity(IReadOnlyDictionary<string, IReportHtmlAg
             // correct Departments page for nothing.
             var untraced = Insights.Presentation.ReportNumberTracer.FindUntraced(
                 html, rowsJson, totalsJson, input.Assertions, trustedTexts: DataQualityDetails(input.DataQualityJson));
-            return new RenderHtmlOutput(html, result.TotalTokens, untraced);
+            // [ADDED 2026-12-17] After the number check: the script is fixed code, its numbers are not the report's.
+            return new RenderHtmlOutput(Insights.Presentation.ScrolledTooltipInjector.Inject(html), result.TotalTokens, untraced);
         }
 
-        return new RenderHtmlOutput(html, result.TotalTokens);
+        return new RenderHtmlOutput(Insights.Presentation.ScrolledTooltipInjector.Inject(html), result.TotalTokens);
     }
 
     private static IReadOnlyList<string> DataQualityDetails(string? dataQualityJson)
