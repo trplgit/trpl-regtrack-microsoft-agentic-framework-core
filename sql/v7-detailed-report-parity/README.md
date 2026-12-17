@@ -182,3 +182,15 @@ Decision 2026-12-17: the penalty must equal the RegTrack dashboard; amounts not 
   submitted rows only (it filters on 'S'), so pending cannot be compared on screen there.
 - Possible imprisonment counts `Compliance.Imprisonment = 1`. The Detailed Report export shows a tenure only when the years are
   filled in too (1285, Apr-Jun 2026: 13 of 58).
+
+## Internal, performer as in the Detailed Report: file 17 (NOT installed yet; tested on UAT 2026-12-17 as a temporary copy)
+
+Found 2026-12-17 while comparing every report with RegTrack: file 14 took the performer from the compliance's assignment
+today, the Detailed Report takes the one saved on each due date (`InternalComplianceScheduledOn.Performerid`), and the
+assigned one only when that is empty or not an active user.
+- Example 1285/11425, 1 Oct-17 Dec 2026, due dates (overdue): adi Performer 85 (76), Adi Management 9 (8), mgmttest adidemo
+  6 (6), aaditech performer 5 (5), Auditor Adi Demo 3 (3). File 14 differed for 17 of the 108 due dates.
+- Six users, three periods each: 18 of 18 equal to the Detailed Report per performer, and the names in the repeat list too
+  (5 of the 18 have nothing due). File 14 was wrong in 5 of the 18.
+- Every other row and total is the same as file 14, 18 of 18. `source-maps/internal.json`: 630 checks, 0 different.
+- Install 17 before or after the worker; no column changes. Rollback: run file 14 again.
