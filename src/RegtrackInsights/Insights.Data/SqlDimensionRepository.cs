@@ -397,7 +397,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
                 // [2026-11-03] 'window' note: the proc prints the EXCLUSIVE end date; restate it as
                 // the real last day so no LLM step writes "through <day after>" (WindowNoteWording).
                 var dataQuality = WindowNoteWording.Normalize(
-                    await multi.ReadAsync<DataQualityNote>(),
+                    ComplianceTypeScope.WithoutTypesNote(await multi.ReadAsync<DataQualityNote>()),
                     parameters.GetType().GetProperty("WindowEnd")?.GetValue(parameters) as DateTime?);
 
                 var result = new DimensionResult<TControlTotals, TRow>(

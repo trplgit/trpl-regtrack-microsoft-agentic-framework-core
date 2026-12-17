@@ -183,4 +183,14 @@ public sealed class ReportNumberTracerTests
 
         Assert.Equal(["1,640"], ReportNumberTracer.FindUntraced(html, Rows, Totals, [], []));
     }
+
+    /// <summary>Forward Risk's pop-up shows 8 of 65: CleanAtRisk over CleanAtRisk + Healthy, a sum no field holds.</summary>
+    [Fact]
+    public void ForwardRisk_PercentagePopUp_NumbersAreTraced()
+    {
+        const string rows = """[{"BranchName":"Odisha","DueInWindow":77,"CarriedForward":12,"CleanAtRisk":8,"Healthy":57,"CleanAtRiskPct":12.3},{"BranchName":"Andheri","DueInWindow":31,"CarriedForward":3,"CleanAtRisk":0,"Healthy":28,"CleanAtRiskPct":0}]""";
+        const string totals = """{"DueInWindow":108,"CarriedForward":15,"CleanAtRisk":8,"Healthy":85,"BranchesReported":19,"BranchesWithNothingDue":17}""";
+        Assert.Empty(ReportNumberTracer.FindUntraced(
+            "<html><body><p>12.3%</p><p>8</p><p>65</p><p>17 other Locations have nothing due in this period.</p></body></html>", rows, totals, [], []));
+    }
 }

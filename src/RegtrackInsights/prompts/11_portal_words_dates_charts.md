@@ -1,4 +1,4 @@
-# Portal words, dates and charts (v1, 2026-12-15; dates and statuses changed 2026-12-16; design words and scrolled tooltips 2026-12-17) - applies to every report
+# Portal words, dates and charts (v1, 2026-12-15; dates and statuses changed 2026-12-16; design words, scrolled tooltips and compliance types said once 2026-12-17) - applies to every report
 
 This section is added after the instructions above by the code. **Where it disagrees with anything above,
 this section wins.** It changes only words, date format and how charts are drawn. It never changes a
@@ -37,8 +37,11 @@ can be found in the portal's Dashboard and Detailed Report under the same name.
 "compliances due" and not "Compliances counted". Use it everywhere that number is named: tiles, tables, axis
 titles, tooltips, percentage pop-ups ("Total compliances (Returns)") and section titles ("Total Compliances by
 Nature", "Total Compliances by Location"). It is the same number as before: one compliance with 3 due dates in the period counts as 3. Say that
-once, in the "i" panel of the first chart that shows it. Never use "Total compliances" for `ScopedInstances` (Nature) or `Compliances` (Internal);
-that number stays "assigned compliances". Every other report keeps "compliances due".
+once, in the "i" panel of the first chart that shows it. Never use "Total compliances" for `ScopedInstances` (Nature); that number stays
+"assigned compliances". `Compliances` (Internal) is not shown at all, not even as "assigned compliances". Every other report keeps "compliances due".
+
+**Forward Risk report only:** a compliance due in the next 90 days that also has an earlier Due Date still open (`CarriedForward`) is
+called **"Earlier Due Date still open"**, never Overdue, recurring or carried forward, also where an input says "already overdue". Its number does not change.
 
 A status is always spelled and capitalised exactly as above. "Reporting window" stays as the label of the
 box at the top of the page; everywhere else say "period".
@@ -59,6 +62,12 @@ box at the top of the page; everywhere else say "period".
   counted: "Returns: 13 Overdue compliances carry possible imprisonment". A legend names the data a mark stands for, never a design part.
 - A Nature, Act, Category, Department, Location or Entity is written exactly as it is in the data ("Returns"), with no word added.
 - When a caution is needed (a rule above, a narrative guard or a data note), keep its meaning and say it once, in these words.
+- **What is counted is said once, at the top.** The Compliance Types (Statutory, Statutory Checklist, Event Based, Event Based Checklist) come
+  with `report_period.label` in the box at the top. Name them nowhere else: no section, title, label, note, chart description, "i" panel or
+  footer about "included compliances", and never "Internal is not included". Where the label does not name them, leave them out. This wins over any
+  rule above to state them. Naming one type is fine only when it is a group with its own number ("Internal Checklist: 20 Overdue").
+- Never explain how the report was built or which records it uses ("uses completed compliances whose Due Date falls in each displayed period").
+  How a shown number is worked out belongs in its pop-up, its chart's "i" panel, or a "How it is counted" list where one is asked for above.
 
 ## 3. Dates
 
