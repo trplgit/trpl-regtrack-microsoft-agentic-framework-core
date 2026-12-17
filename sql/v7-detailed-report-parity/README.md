@@ -19,11 +19,12 @@ Files 01-03 installed on UAT 2026-12-15 (18:00 IST) and re-checked there: Risk a
 | 9 | CoverageGaps | `12_usp_Insights_Dimension_CoverageGaps_v3.sql` | All four types; nothing compared is declared, not shown as 0 gaps; no Labour access is flagged; real counts for non-comparable locations | `sql/v2/47` |
 | 2 | Nature | `13_usp_Insights_Dimension_Nature_v6.sql` | Recorded penalty and interest (`ComplianceTransaction`) replace the possible-penalty and forced-closure counts | `07` |
 | 3 | Internal | `14_usp_Insights_Dimension_InternalOnly_v1.sql` | New procedure: internal compliances only, by status, location, risk, category, performer, department, days overdue and repeat overdue. File 04 stays for older workers | older worker, then drop the new procedure |
+| 1 | Risk | `15_usp_Insights_Dimension_Risk_v6.sql` | Every status per risk level: Pending For Review, Rejected, In Progress and the rest next to Overdue. Overdue itself is unchanged | `06` |
 
 Also in Risk: "Critical and prison-term are largely the same" is said only when 80% or more of the prison-term
-compliances are Critical (SQL + `02_composition_freehand_risk_v6.md`). Risk charts use the dashboard colours (`02_composition_freehand_risk_v7.md`, `05_report_html_dimension_selection_risk_v7.md`). Nature: `02_composition_freehand_nature_v7.md` and
+compliances are Critical (SQL + `02_composition_freehand_risk_v6.md`). Risk charts use the dashboard colours (since v7) and every status is shown (`02_composition_freehand_risk_v8.md`, `05_report_html_dimension_selection_risk_v8.md`). Nature: `02_composition_freehand_nature_v7.md` and
 `05_report_html_dimension_selection_nature_v7.md` (file 13).
-`src/RegtrackInsights/source-maps/risk.json` goes with files 05-06, `nature.json` with 05 and 13.
+`src/RegtrackInsights/source-maps/risk.json` goes with files 05 and 15, `nature.json` with 05 and 13.
 
 **Production:** file 01 keeps `c.EventFlag IS NULL` active. Production's copy had it commented out
 (`sql/v5` README, "Still open"), so installing 01 there also changes which compliances are counted.
@@ -151,3 +152,16 @@ compliance officer little. It is now about internal compliances only. Same due d
   out; this report shows it as its own row (36 due, 35 overdue).
 - The procedure no longer refuses a user who has internal access but no statutory access. Whether the API lets them start a
   report was not checked.
+
+## Risk, every status per risk level: proof (UAT, 2026-12-17, temporary copy; installed on UAT 11:39 IST and re-checked: 3 of 3 equal)
+
+Decision 2026-12-17 (testers' point 1): Overdue stays as RegTrack counts it; Pending For Review, Rejected and In
+Progress are shown next to it, never added to it.
+- Six users, three periods each (Apr-Jun 2026, Oct-Dec 2026, FY 2025-26), all nine status groups per risk level and in
+  total: 18 of 18 equal to the four Detailed Report runs added up. Every number of file 06 is unchanged, 18 of 18.
+- `source-maps/risk.json`: 482 checks, 0 different. Run time is the same as file 06.
+- Example 1285/11425, Apr-Jun 2026: 613 due = 436 Overdue + 49 Pending For Review + 23 Rejected + 4 In Progress +
+  30 Closed Timely + 42 Closed Delayed + 27 Not Applicable + 2 other.
+- The dashboard's "Not Completed" total is its Overdue + Pending For Review + Rejected + In Progress (1285: 513, with its
+  own Overdue of 437). Insights does not show that sum.
+- Install 15 BEFORE the new worker. An older worker ignores the new columns; a new worker on file 06 leaves the section out.

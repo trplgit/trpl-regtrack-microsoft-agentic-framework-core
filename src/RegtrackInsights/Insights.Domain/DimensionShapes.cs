@@ -135,6 +135,16 @@ public sealed record RiskControlTotals
     public bool Reconciled { get; init; }
     public int OverdueInstances { get; init; }
     public decimal TenantOverduePct { get; init; }
+    /// <summary>[ADDED 2026-12-17] Due dates per RegTrack status (sql/v7 file 15); with Overdue they add up to <see cref="SumOfRows"/>.
+    /// Null = the database still runs an older procedure, which is not the same as zero.</summary>
+    public int? PendingForReview { get; init; }
+    public int? Rejected { get; init; }
+    public int? InProgress { get; init; }
+    public int? NotYetDue { get; init; }
+    public int? ClosedTimely { get; init; }
+    public int? ClosedDelayed { get; init; }
+    public int? NotApplicable { get; init; }
+    public int? OtherStatus { get; init; }
     public int RiskLevelsReported { get; init; }
     public int RiskLevelsWithObligations { get; init; }
     public int CriticalRiskType { get; init; }
@@ -161,6 +171,16 @@ public sealed record RiskRow
     public int ImprisonmentInstances { get; init; }
     public int ImprisonmentOverdue { get; init; }
     public int BranchesCovered { get; init; }
+    /// <summary>[ADDED 2026-12-17] Due dates per RegTrack status (sql/v7 file 15); with Overdue they add up to <see cref="Instances"/>.
+    /// Null = the database still runs an older procedure, which is not the same as zero.</summary>
+    public int? PendingForReview { get; init; }
+    public int? Rejected { get; init; }
+    public int? InProgress { get; init; }
+    public int? NotYetDue { get; init; }
+    public int? ClosedTimely { get; init; }
+    public int? ClosedDelayed { get; init; }
+    public int? NotApplicable { get; init; }
+    public int? OtherStatus { get; init; }
     public decimal? VsTenantPP { get; init; }
     public string? Flags { get; init; }
 }

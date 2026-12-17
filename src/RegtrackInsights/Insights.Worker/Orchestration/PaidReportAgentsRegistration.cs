@@ -210,7 +210,7 @@ public static class PaidReportAgentsRegistration
                 // [ADDED 2026-10-27] v5 on Risk/Nature/Internal - "no vague umbrella labels, say each
                 // fact once", the rule the live dimensions got 2026-09-29 (Internal also gets the
                 // due-date counting note for sql/v2/44). v4 files stay untouched.
-                ["Risk"] = Build("Risk", "02_composition_freehand_risk_v7.md"),
+                ["Risk"] = Build("Risk", "02_composition_freehand_risk_v8.md"),
                 ["Nature"] = Build("Nature", "02_composition_freehand_nature_v7.md"),
                 ["Internal"] = Build("Internal", "02_composition_freehand_internal_v7.md"),
                 // [ADDED 2026-09-25] v2 - same real "window" data_quality fix as Act above.
@@ -463,7 +463,7 @@ public static class PaidReportAgentsRegistration
                 // field table - the same changes the live dimensions got 2026-09-29/30.
                 ["dimension_selection:Risk"] = Build(
                     "DimensionSelectionRiskReportHtmlAgent", "Renders a freehand-composed Risk insight as self-contained HTML.",
-                    "05_report_html_dimension_selection_risk_v7.md", freehandModel),
+                    "05_report_html_dimension_selection_risk_v8.md", freehandModel),
                 ["dimension_selection:Nature"] = Build(
                     "DimensionSelectionNatureReportHtmlAgent", "Renders a freehand-composed Nature-of-compliance insight as self-contained HTML.",
                     "05_report_html_dimension_selection_nature_v7.md", freehandModel),
