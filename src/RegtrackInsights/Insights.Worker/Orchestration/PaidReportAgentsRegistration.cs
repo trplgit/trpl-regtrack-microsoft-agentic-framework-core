@@ -211,7 +211,7 @@ public static class PaidReportAgentsRegistration
                 // fact once", the rule the live dimensions got 2026-09-29 (Internal also gets the
                 // due-date counting note for sql/v2/44). v4 files stay untouched.
                 ["Risk"] = Build("Risk", "02_composition_freehand_risk_v8.md"),
-                ["Nature"] = Build("Nature", "02_composition_freehand_nature_v7.md"),
+                ["Nature"] = Build("Nature", "02_composition_freehand_nature_v8.md"),
                 ["Internal"] = Build("Internal", "02_composition_freehand_internal_v7.md"),
                 // [ADDED 2026-09-25] v2 - same real "window" data_quality fix as Act above.
                 // [ADDED 2026-10-27] v4 - Event rebuilt on RegTrack's Event Based tabs (sql/v2/45): overdue
@@ -466,7 +466,7 @@ public static class PaidReportAgentsRegistration
                     "05_report_html_dimension_selection_risk_v8.md", freehandModel),
                 ["dimension_selection:Nature"] = Build(
                     "DimensionSelectionNatureReportHtmlAgent", "Renders a freehand-composed Nature-of-compliance insight as self-contained HTML.",
-                    "05_report_html_dimension_selection_nature_v7.md", freehandModel),
+                    "05_report_html_dimension_selection_nature_v8.md", freehandModel),
                 ["dimension_selection:Internal"] = Build(
                     "DimensionSelectionInternalReportHtmlAgent", "Renders a freehand-composed Internal-compliance insight as self-contained HTML.",
                     "05_report_html_dimension_selection_internal_v8.md", freehandModel),

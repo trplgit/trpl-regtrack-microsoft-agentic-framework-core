@@ -1,4 +1,4 @@
-# Portal words, dates and charts (v1, 2026-12-15; dates and statuses changed 2026-12-16) - applies to every report
+# Portal words, dates and charts (v1, 2026-12-15; dates and statuses changed 2026-12-16; design words and scrolled tooltips 2026-12-17) - applies to every report
 
 This section is added after the instructions above by the code. **Where it disagrees with anything above,
 this section wins.** It changes only words, date format and how charts are drawn. It never changes a
@@ -31,6 +31,7 @@ can be found in the portal's Dashboard and Detailed Report under the same name.
 | Others (a Nature in the portal) | catch-all, Others bucket |
 | Nature not set | no usable nature, untagged, carrying no nature, unclassified |
 | possible imprisonment | personal liability, prison-term exposure, criminal exposure |
+| the plain name of the thing: "Returns", "Overdue Compliances by Nature" | callout, card, tile, badge, chip, hero, block, panel, highlight, "Returns callout" |
 
 **Nature and Internal reports only:** the reader's label for the number of due dates counted is **"Total compliances"**, not
 "compliances due" and not "Compliances counted". Use it everywhere that number is named: tiles, tables, axis
@@ -54,6 +55,9 @@ box at the top of the page; everywhere else say "period".
 - Button and filter words are plain: "Sort by: Overdue %", "Sort by: Number of compliances". Never
   "Supplied rank" or "Occurrence volume".
 - Say "percentage", not "rate" or "share". Say "higher than overall by 9.5 points", not "above the company-wide rate".
+- The page never talks about its own parts. "The Returns callout uses the Overdue count" tells the reader nothing. Say what is
+  counted: "Returns: 13 Overdue compliances carry possible imprisonment". A legend names the data a mark stands for, never a design part.
+- A Nature, Act, Category, Department, Location or Entity is written exactly as it is in the data ("Returns"), with no word added.
 - When a caution is needed (a rule above, a narrative guard or a data note), keep its meaning and say it once, in these words.
 
 ## 3. Dates
@@ -92,4 +96,6 @@ box at the top of the page; everywhere else say "period".
 - Name the whole chart with `aria-label` on its `<svg>`, not with a `<title>` inside it.
 - One shared tooltip element per chart, hidden when the pointer leaves. It never covers the mark it
   describes and never leaves the screen.
+- A chart wider than its box scrolls inside it, and the tooltip must still appear next to the pointer after scrolling. Use one `.tip`
+  with `position:fixed`, placed from the pointer's `clientX` / `clientY`. Never place it from the chart box's own edge.
 - The tooltip does not repeat a sentence printed beside the chart.
