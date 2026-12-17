@@ -117,6 +117,25 @@ public sealed class FetchDimensionsActivityTests
         Assert.Single(logger.Entries, e => e.Message.Contains("Risk") && e.Exception == exception);
     }
 
+    /// <summary>[2026-12-17, testers] Forward Risk drew an empty bar for every Location with nothing due. Their count stays in the totals.</summary>
+    [Fact]
+    public async Task RunAsync_ForwardRisk_KeepsOnlyLocationsWithSomethingDue()
+    {
+        var repo = BuildHealthyRepository();
+        repo.Setup(r => r.GetForwardRiskAsync(UserId, TenantId, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DimensionResult<ForwardRiskControlTotals, ForwardRiskRow>(
+                "ForwardRisk", new ForwardRiskControlTotals { DueInWindow = 4, BranchesReported = 2, BranchesWithNothingDue = 1 },
+                [new ForwardRiskRow { BranchName = "Odisha", DueInWindow = 4 }, new ForwardRiskRow { BranchName = "Empty" }], [], [], [], []));
+
+        var result = await new FetchDimensionsActivity(repo.Object, NullLogger<FetchDimensionsActivity>.Instance)
+            .RunAsync(new FetchDimensionsInput(UserId, TenantId, WindowStart: WindowStart, WindowEnd: WindowEnd));
+
+        var json = result.DimensionResults["ForwardRisk"];
+        Assert.Contains("Odisha", json);
+        Assert.DoesNotContain("\"Empty\"", json);
+        Assert.Contains("\"BranchesWithNothingDue\":1", json);
+    }
+
     /// <summary>Confirms the failed dimension's own assertions/findings never leak into the aggregated lists either - not just its dictionary entry.</summary>
     [Fact]
     public async Task RunAsync_FailedDimension_ContributesNoAssertionsOrFindings()

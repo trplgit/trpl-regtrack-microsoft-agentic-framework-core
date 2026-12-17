@@ -68,20 +68,37 @@ public static class ReportPeriodContext
     /// procedure's own as-of date (control totals), so the header covers exactly the days counted.
     /// Null for every other dimension, or when the as-of date is missing - never guessed.
     /// </summary>
-    public static string? DescribeNext90Days(string? dimensionName, string? controlTotalsJson)
+    public static string? DescribeNext90Days(string? dimensionName, string? controlTotalsJson) =>
+        dimensionName is "ForwardPipeline" or "ForwardRisk" && AsOf(controlTotalsJson) is { } asOf
+            ? $"Next 90 days \u00b7 {ReaderDate.Range(asOf.Date, asOf.Date.AddDays(90))}"
+            : null;
+
+    /// <summary>
+    /// [ADDED 2026-12-17, testers] TimelinessFY and EvidenceIntegrity asked for without a period count the current
+    /// financial year up to today (FetchDimensionsActivity), but their pages showed no dates. Same dates, from the
+    /// procedure's own as-of date. Null when a window was given, for every other dimension, or without that date.
+    /// </summary>
+    public static string? DescribeFyToDate(string? dimensionName, DateTime? windowStart, DateTime? windowEnd, string? controlTotalsJson) =>
+        dimensionName is "TimelinessFY" or "EvidenceIntegrity"
+            && (windowStart is null || windowEnd is null)
+            && AsOf(controlTotalsJson) is { } asOf
+            ? $"Financial year to date \u00b7 {ReaderDate.Range(new DateTime(ReportPeriodResolver.CurrentFyStartYear(asOf), 4, 1), asOf.Date)}"
+            : null;
+
+    private static DateTime? AsOf(string? controlTotalsJson)
     {
-        if (dimensionName is not ("ForwardPipeline" or "ForwardRisk") || string.IsNullOrWhiteSpace(controlTotalsJson))
+        if (string.IsNullOrWhiteSpace(controlTotalsJson))
             return null;
         try
         {
             using var doc = JsonDocument.Parse(controlTotalsJson);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object
-                || !doc.RootElement.TryGetProperty("AsOfUtc", out var value)
-                || value.ValueKind != JsonValueKind.String
-                || !value.TryGetDateTime(out var asOf)
-                || asOf.Year < 2000)
-                return null;
-            return $"Next 90 days · {ReaderDate.Range(asOf.Date, asOf.Date.AddDays(90))}";
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("AsOfUtc", out var value)
+                && value.ValueKind == JsonValueKind.String
+                && value.TryGetDateTime(out var asOf)
+                && asOf.Year >= 2000
+                ? asOf
+                : null;
         }
         catch (JsonException)
         {

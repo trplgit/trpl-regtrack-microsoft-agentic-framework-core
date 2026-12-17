@@ -41,4 +41,14 @@ public class ComplianceTypeScopeTests
     [Fact]
     public void Header_StaysEmptyWithoutAPeriod() =>
         Assert.Null(ReportPeriodContext.WithComplianceTypes("Risk", null));
+
+    [Fact]
+    public void TypesNote_IsDropped_AndEveryOtherNoteIsKept()
+    {
+        var window = new DataQualityNote { Issue = "window", Detail = "a" };
+        var untagged = new DataQualityNote { Issue = "nature_untagged", Detail = "b" };
+        var types = new DataQualityNote { Issue = "compliance_types", Detail = "Internal is not included." };
+
+        Assert.Equal([window, untagged], ComplianceTypeScope.WithoutTypesNote([window, types, untagged]));
+    }
 }

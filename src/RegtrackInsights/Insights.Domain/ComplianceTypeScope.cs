@@ -20,6 +20,14 @@ public static class ComplianceTypeScope
         dimensionName is "Risk" or "Nature" or "TimelinessFY" or "ForwardPipeline"
             or "EvidenceIntegrity" or "ForwardRisk" or "CoverageGaps";
 
+    /// <summary>
+    /// [ADDED 2026-12-17, testers] The procedures' 'compliance_types' note repeats what the report header already says,
+    /// and the writer was told to show every note, so pages gave it a section of its own. The header names the types
+    /// once; the note stops here and reaches no writing step.
+    /// </summary>
+    public static List<DataQualityNote> WithoutTypesNote(IEnumerable<DataQualityNote> notes) =>
+        notes.Where(n => !string.Equals(n.Issue, "compliance_types", StringComparison.OrdinalIgnoreCase)).ToList();
+
     /// <summary>The analyst's lookup table holds statutory compliances, so these dimensions must not be given it.</summary>
     public static bool IsInternalOnly(string? dimensionName) => dimensionName is "Internal";
 }

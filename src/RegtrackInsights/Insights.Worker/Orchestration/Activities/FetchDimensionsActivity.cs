@@ -270,7 +270,15 @@ public sealed class FetchDimensionsActivity(
         await TryFetchAsync("TimelinessFY", () => dimensionRepository.GetTimelinessFYAsync(input.UserId, input.CustomerId, windowStart, windowEnd, cancellationToken: CancellationToken.None));
         await TryFetchAsync("ForwardPipeline", () => dimensionRepository.GetForwardPipelineAsync(input.UserId, input.CustomerId, cancellationToken: CancellationToken.None));
         await TryFetchAsync("EvidenceIntegrity", () => dimensionRepository.GetEvidenceIntegrityAsync(input.UserId, input.CustomerId, windowStart, windowEnd, cancellationToken: CancellationToken.None));
-        await TryFetchAsync("ForwardRisk", () => dimensionRepository.GetForwardRiskAsync(input.UserId, input.CustomerId, cancellationToken: CancellationToken.None));
+        // [ADDED 2026-12-17, testers] Only Locations with something due: the page drew an empty bar for every other one.
+        // Their count stays in ControlTotals.BranchesWithNothingDue, and the sums do not change (the rows left out are all 0).
+        await TryFetchAsync("ForwardRisk", async () =>
+        {
+            var result = await dimensionRepository.GetForwardRiskAsync(input.UserId, input.CustomerId, cancellationToken: CancellationToken.None);
+            return new DimensionResult<ForwardRiskControlTotals, ForwardRiskRow>(
+                result.Dimension, result.ControlTotals, result.Rows.Where(r => r.DueInWindow > 0).ToList(),
+                result.Detectors, result.Assertions, result.Findings, result.DataQuality);
+        });
         await TryFetchAsync("CoverageGaps", () => dimensionRepository.GetCoverageGapsAsync(input.UserId, input.CustomerId, cancellationToken: CancellationToken.None));
 
         // All fifteen failing is not "partial" - there is nothing left to compose or narrate from,

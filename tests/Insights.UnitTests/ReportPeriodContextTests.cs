@@ -85,4 +85,20 @@ public sealed class ReportPeriodContextTests
         Assert.Null(ReportPeriodContext.DescribeNext90Days("ForwardRisk", """{"AsOfUtc":"0001-01-01T00:00:00"}"""));
         Assert.Null(ReportPeriodContext.DescribeNext90Days("ForwardRisk", null));
     }
+
+    [Theory]
+    [InlineData("EvidenceIntegrity", "2026-12-17T13:00:00", "Financial year to date \u00b7 01-APR-2026 to 17-DEC-2026")]
+    [InlineData("TimelinessFY", "2027-02-03T09:00:00", "Financial year to date \u00b7 01-APR-2026 to 03-FEB-2027")]
+    [InlineData("Risk", "2026-12-17T13:00:00", null)]
+    public void NoPeriodGiven_ShowsTheFinancialYearToDate(string dimension, string asOf, string? expected) =>
+        Assert.Equal(expected, ReportPeriodContext.DescribeFyToDate(dimension, null, null, $$"""{"AsOfUtc":"{{asOf}}"}"""));
+
+    [Fact]
+    public void FinancialYearToDate_IsNull_WhenAPeriodWasGivenOrTheDateIsMissing()
+    {
+        const string totals = """{"AsOfUtc":"2026-12-17T13:00:00"}""";
+        Assert.Null(ReportPeriodContext.DescribeFyToDate("EvidenceIntegrity", new DateTime(2026, 4, 1), new DateTime(2026, 7, 1), totals));
+        Assert.Null(ReportPeriodContext.DescribeFyToDate("EvidenceIntegrity", null, null, "{}"));
+        Assert.Null(ReportPeriodContext.DescribeFyToDate("EvidenceIntegrity", null, null, null));
+    }
 }
