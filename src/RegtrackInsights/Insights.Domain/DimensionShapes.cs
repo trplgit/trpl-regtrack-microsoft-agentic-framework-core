@@ -225,10 +225,7 @@ public sealed record NatureControlTotals
     public decimal? PenaltyAmount { get; init; }
     public decimal? InterestAmount { get; init; }
     public decimal? PenaltyAndInterestAmount { get; init; }
-    /// <summary>[ADDED 2026-12-17] Entered in RegTrack but not submitted yet (sql/v7 16); never part of the amounts
-    /// above. Null from an older procedure, whose amounts above still mix both.</summary>
-    public int? PenaltyPendingInstances { get; init; }
-    public decimal? PenaltyPendingAmount { get; init; }
+    // [2026-12-17] The procedure (sql/v7 16) also returns pending penalties. Not read: the RegTrack dashboard does not show them.
 }
 
 public sealed record NatureRow
@@ -257,10 +254,6 @@ public sealed record NatureRow
     public decimal? PenaltyAmount { get; init; }
     public decimal? InterestAmount { get; init; }
     public decimal? PenaltyAndInterestAmount { get; init; }
-    /// <summary>[ADDED 2026-12-17] Entered in RegTrack but not submitted yet (sql/v7 16); never part of the amounts
-    /// above. Null from an older procedure, whose amounts above still mix both.</summary>
-    public int? PenaltyPendingInstances { get; init; }
-    public decimal? PenaltyPendingAmount { get; init; }
     public decimal? ImprisonmentSharePct { get; init; }
     public int? OverdueRank { get; init; }
     public string? Flags { get; init; }
@@ -845,6 +838,9 @@ public sealed record ForwardRiskControlTotals
     public int CleanAtRisk { get; init; }
     public int Healthy { get; init; }
     public int PredictedAtRisk { get; init; }
+    /// <summary>[ADDED 2026-12-17] Every compliance due with possible imprisonment: the sum of the rows' ImprisonmentDue.
+    /// ImprisonmentNeedingAttention is only the part that also has an earlier Due Date open or is at a Location under stress.</summary>
+    public int? ImprisonmentDue { get; init; }
     public int ImprisonmentNeedingAttention { get; init; }
     public decimal? TenantMedianBranchOverduePct { get; init; }
     public decimal? BranchStressThresholdPct { get; init; }

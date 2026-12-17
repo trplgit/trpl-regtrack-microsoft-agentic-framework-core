@@ -7,11 +7,13 @@ namespace Insights.Presentation;
 /// real reports: law names spilling out of their treemap tile into the next one and under the tile's
 /// lock icon, location names colliding above a bar chart, rotated names cut off at a chart edge.
 /// Deterministic (a real Chromium layout, no model), run on the finished HTML (after the font and
-/// sanitising, so measurements match what the reader sees). Three kinds of issue:
+/// sanitising, so measurements match what the reader sees). Kinds of issue:
 /// <list type="bullet">
 /// <item>two visible text boxes overlapping each other,</item>
 /// <item>text overlapping a small icon (svg / img),</item>
-/// <item>text spilling outside its own tile/bar/card, or cut off by a chart edge.</item>
+/// <item>text spilling outside its own tile/bar/card, or cut off by a chart edge,</item>
+/// <item>[2026-12-17] a chart or table wider than its box, so part of it is only seen by scrolling sideways,</item>
+/// <item>[2026-12-17] a dashed line running through a value, or a value too close in colour to the bar it is printed on.</item>
 /// </list>
 /// Content hidden inside a scrolling area (a register or tile grid you scroll) is judged only by the
 /// part actually visible, so rows parked behind a scroll edge are not reported. Closed panels,
@@ -134,6 +136,40 @@ public sealed class LayoutCollisionChecker(IBrowser browser) : ILayoutChecker
               if (o > 0.25 * area(ic.r)) add(`"${label(texts[i].t)}" runs under an icon`);
             }
             if (issues.length >= maxIssues * 3) break;
+          }
+
+          // [2026-12-17] Wider than its box: the reader has to scroll sideways on a normal screen.
+          for (const el of document.querySelectorAll('body *')) {
+            if (el instanceof SVGElement || el.clientWidth < 300 || el.scrollWidth <= el.clientWidth + 8 || !isVisible(el)) continue;
+            if (!/(auto|scroll)/.test(getComputedStyle(el).overflowX)) continue;
+            const what = el.querySelector('table') ? 'table' : 'chart';
+            add(`a ${what} is ${el.scrollWidth} px wide in a box of ${el.clientWidth} px, so its right side is only seen by scrolling: "${label(el.textContent || '')}"`);
+          }
+
+          const rgb = c => { const m = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(c); return m && (m[4] === undefined || +m[4] > 0.9) ? [+m[1], +m[2], +m[3]] : null; };
+          const light = c => { const f = c.map(v => { v /= 255; return v > 0.03928 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+          const contrast = (a, b) => { const x = light(a), y = light(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+          for (const a of texts) {
+            if (!(a.el instanceof SVGElement)) continue;
+            const svg = a.el.closest('svg'), style = getComputedStyle(a.el);
+            const halo = /^stroke/.test(style.paintOrder) && style.stroke !== 'none' && parseFloat(style.strokeWidth) >= 2;
+            if (halo) continue;
+            const w = a.r.r - a.r.l, h = a.r.b - a.r.t;
+            for (const ln of svg.querySelectorAll('line, path')) {
+              if (getComputedStyle(ln).strokeDasharray === 'none' || !isVisible(ln)) continue;
+              const b = box(ln.getBoundingClientRect());
+              const upright = b.r - b.l < 4 && b.l > a.r.l + 0.1 * w && b.r < a.r.r - 0.1 * w && Math.min(b.b, a.r.b) - Math.max(b.t, a.r.t) > 0.5 * h;
+              const flat = b.b - b.t < 4 && b.t > a.r.t + 0.2 * h && b.b < a.r.b - 0.2 * h && Math.min(b.r, a.r.r) - Math.max(b.l, a.r.l) > 0.5 * w;
+              if (upright || flat) add(`a dashed line runs through "${label(a.t)}"`);
+            }
+            let under = null;
+            for (const bar of svg.querySelectorAll('rect')) {
+              if (!(bar.compareDocumentPosition(a.el) & Node.DOCUMENT_POSITION_FOLLOWING) || !isVisible(bar)) continue;
+              const s = getComputedStyle(bar), c = rgb(s.fill);
+              if (c && parseFloat(s.opacity) * parseFloat(s.fillOpacity) > 0.9 && area(inter(a.r, box(bar.getBoundingClientRect()))) > 0.7 * area(a.r)) under = c;
+            }
+            const ink = rgb(style.fill);
+            if (under && ink && contrast(under, ink) < 2.6) add(`"${label(a.t)}" cannot be read on the colour of its bar`);
           }
           return issues.slice(0, maxIssues);
         }

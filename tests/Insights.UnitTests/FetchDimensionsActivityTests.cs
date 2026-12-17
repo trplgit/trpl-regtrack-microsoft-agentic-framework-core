@@ -124,8 +124,9 @@ public sealed class FetchDimensionsActivityTests
         var repo = BuildHealthyRepository();
         repo.Setup(r => r.GetForwardRiskAsync(UserId, TenantId, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DimensionResult<ForwardRiskControlTotals, ForwardRiskRow>(
-                "ForwardRisk", new ForwardRiskControlTotals { DueInWindow = 4, BranchesReported = 2, BranchesWithNothingDue = 1 },
-                [new ForwardRiskRow { BranchName = "Odisha", DueInWindow = 4 }, new ForwardRiskRow { BranchName = "Empty" }], [], [], [], []));
+                "ForwardRisk", new ForwardRiskControlTotals { DueInWindow = 4, BranchesReported = 2, BranchesWithNothingDue = 1, ImprisonmentNeedingAttention = 2, BranchStressThresholdPct = 110.1m, Method = "Computed index" },
+                [new ForwardRiskRow { BranchName = "Odisha", DueInWindow = 4, ImprisonmentDue = 3 }, new ForwardRiskRow { BranchName = "Empty" }], [], [], [],
+                [new DataQualityNote { Issue = "branch_stress_unavailable", Detail = "x" }]));
 
         var result = await new FetchDimensionsActivity(repo.Object, NullLogger<FetchDimensionsActivity>.Instance)
             .RunAsync(new FetchDimensionsInput(UserId, TenantId, WindowStart: WindowStart, WindowEnd: WindowEnd));
@@ -134,6 +135,11 @@ public sealed class FetchDimensionsActivityTests
         Assert.Contains("Odisha", json);
         Assert.DoesNotContain("\"Empty\"", json);
         Assert.Contains("\"BranchesWithNothingDue\":1", json);
+        // Both imprisonment numbers; a Location check that could not be made leaves no trace.
+        Assert.Contains("\"ImprisonmentDue\":3,\"ImprisonmentNeedingAttention\":2", json);
+        Assert.Contains("\"BranchStressThresholdPct\":null", json);
+        Assert.DoesNotContain("Computed index", json);
+        Assert.DoesNotContain("branch_stress_unavailable", json);
     }
 
     /// <summary>Confirms the failed dimension's own assertions/findings never leak into the aggregated lists either - not just its dictionary entry.</summary>

@@ -493,7 +493,7 @@ public sealed class MafAnalystNarrativeAgent(
     internal static object RunContext(string? dimensionName, DateTime? windowStart, DateTime? windowEnd) => new
     {
         run_date = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-        report_period = ReportPeriodContext.DescribeFor(dimensionName, null, windowStart, windowEnd),
+        report_period = ReportPeriodContext.DescribeFor(dimensionName, windowStart, windowEnd),
     };
 
     private static bool IsSuccessResult(string toolResultJson)

@@ -65,4 +65,22 @@ public sealed class ReaderFormatFixerTests
         Assert.Equal("01-APR-2026 to 30-JUN-2026", Assert.Single(r.Assertions).ScopeLabel);
         Assert.Equal("one year earlier (01-APR-2025 to 30-JUN-2025).", Assert.Single(r.DataQuality).Detail);
     }
+
+    [Theory]
+    [InlineData("<p>Due in this period only. Each Due Date counts once, so one compliance may be counted more than once. Overdue can change between runs.</p>", "<p>Due in this period only. </p>")]
+    [InlineData("<ul><li>A compliance due 3 times counts 3 times.</li><li>Kept 71.1% here.</li></ul>", "<ul><li>Kept 71.1% here.</li></ul>")]
+    [InlineData("<p>Overall is 71.1%. Counts Statutory, Statutory Checklist, Event Based and Event Based Checklist.</p>", "<p>Overall is 71.1%. </p>")]
+    [InlineData("<p>Statutory Checklist: 20 Overdue.</p>", "<p>Statutory Checklist: 20 Overdue.</p>")]
+    [InlineData("<script>var a='changes between runs.';</script>", "<script>var a='changes between runs.';</script>")]
+    [InlineData("<div class=\"note\">Kept. The next-<span>90</span>-days count uses live data and can change between runs.</div>", "<div class=\"note\">Kept. </div>")]
+    [InlineData("<div class=\"note\">The next-<span>90</span>-days count can change between runs.</div><p>x</p>", "<p>x</p>")]
+    public void SentencesTheTestersDoNotWant_GoAsAWhole(string html, string expected) =>
+        Assert.Equal(expected, ReaderFormatFixer.Fix(html));
+
+    [Theory]
+    [InlineData("<strong>Reporting window: <span class=\"tnum\">17-DEC-2026</span> to <span>17-MAR-2027</span></strong>", "<strong>Reporting window: 17-DEC-2026 to 17-MAR-2027</strong>")]
+    [InlineData("<div><span>Reporting window: <b>01-APR-2026</b> to 30-JUN-2026</span><span>x</span></div>", "<div><span>Reporting window: 01-APR-2026 to 30-JUN-2026</span><span>x</span></div>")]
+    [InlineData("<div><strong>Reporting window: 01-APR-2026 to 30-JUN-2026 \u00b7 Statutory, Statutory Checklist, Event Based and Event Based Checklist</strong><span>Second line.</span></div>", "<div><strong>Reporting window: 01-APR-2026 to 30-JUN-2026</strong><span>Second line.</span></div>")]
+    public void DateLine_StaysInOnePiece(string html, string expected) =>
+        Assert.Equal(expected, ReaderFormatFixer.Fix(html));
 }

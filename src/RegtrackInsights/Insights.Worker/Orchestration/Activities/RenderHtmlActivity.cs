@@ -100,10 +100,9 @@ public sealed class RenderHtmlActivity(IReadOnlyDictionary<string, IReportHtmlAg
         if (input.DimensionName is not null)
             input.DimensionControlTotalsJson?.TryGetValue(input.DimensionName, out periodTotalsJson);
         using var _period = ReportPeriodContext.Push(
-            ReportPeriodContext.WithComplianceTypes(input.DimensionName,
-                ReportPeriodContext.DescribeNext90Days(input.DimensionName, periodTotalsJson)
-                ?? ReportPeriodContext.DescribeFor(input.DimensionName, input.Period, input.WindowStart, input.WindowEnd)
-                ?? ReportPeriodContext.DescribeFyToDate(input.DimensionName, input.WindowStart, input.WindowEnd, periodTotalsJson)));
+            ReportPeriodContext.DescribeNext90Days(input.DimensionName, periodTotalsJson)
+                ?? ReportPeriodContext.DescribeFor(input.DimensionName, input.WindowStart, input.WindowEnd)
+                ?? ReportPeriodContext.DescribeFyToDate(input.DimensionName, input.WindowStart, input.WindowEnd, periodTotalsJson));
         var result = await htmlAgent.RenderAsync(
             input.Plan, input.Narrative, input.Assertions, input.TenantName, input.ReportType, input.GeneratedAt,
             input.LocationRows, input.DimensionRowsJson, input.DimensionControlTotalsJson, input.PreviousVisualIssue, CancellationToken.None);

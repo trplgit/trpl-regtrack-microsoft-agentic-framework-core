@@ -275,9 +275,20 @@ public sealed class FetchDimensionsActivity(
         await TryFetchAsync("ForwardRisk", async () =>
         {
             var result = await dimensionRepository.GetForwardRiskAsync(input.UserId, input.CustomerId, cancellationToken: CancellationToken.None);
+            // [2026-12-17, testers] A Location check that could not be made is left out: no limit, no note. Method is a
+            // developer's note that reached the page as "Computed index".
+            var notChecked = result.DataQuality.Any(n => n.Issue == "branch_stress_unavailable");
+            var totals = result.ControlTotals with
+            {
+                ImprisonmentDue = result.Rows.Sum(r => r.ImprisonmentDue),
+                Method = null,
+                TenantMedianBranchOverduePct = notChecked ? null : result.ControlTotals.TenantMedianBranchOverduePct,
+                BranchStressThresholdPct = notChecked ? null : result.ControlTotals.BranchStressThresholdPct,
+            };
             return new DimensionResult<ForwardRiskControlTotals, ForwardRiskRow>(
-                result.Dimension, result.ControlTotals, result.Rows.Where(r => r.DueInWindow > 0).ToList(),
-                result.Detectors, result.Assertions, result.Findings, result.DataQuality);
+                result.Dimension, totals, result.Rows.Where(r => r.DueInWindow > 0).ToList(),
+                result.Detectors, result.Assertions, result.Findings,
+                result.DataQuality.Where(n => n.Issue != "branch_stress_unavailable").ToList());
         });
         await TryFetchAsync("CoverageGaps", () => dimensionRepository.GetCoverageGapsAsync(input.UserId, input.CustomerId, cancellationToken: CancellationToken.None));
 
