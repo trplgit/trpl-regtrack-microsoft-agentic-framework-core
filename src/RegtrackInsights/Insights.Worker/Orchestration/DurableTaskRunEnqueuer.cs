@@ -14,12 +14,9 @@ namespace Insights.Worker.Orchestration;
 /// </param>
 public sealed class DurableTaskRunEnqueuer(TaskHubClient client, bool runVisionQa = true) : IInsightsRunEnqueuer
 {
-    public async Task<string> EnqueueAsync(
-        int tenantId, string reportType, InsightsScopeRequest scope, string period, int userId,
-        CancellationToken cancellationToken = default, LlmCallPriority priority = LlmCallPriority.Interactive,
-        IReadOnlyList<string>? requestedDimensions = null, string? reqId = null,
-        DateTime? windowStart = null, DateTime? windowEnd = null)
+    public async Task<string> EnqueueAsync(EnqueueRunRequest request, CancellationToken cancellationToken = default)
     {
+        var (tenantId, reportType, scope, period, userId, priority, requestedDimensions, reqId, windowStart, windowEnd) = request;
         /*  The instance id is DERIVED, not left to DTFx - same reasoning as
             InsightsRunOnceWorker: it IS the one-active-run-per-key lock, and it carries the
             tenant, which is the only way GET /api/insights/runs/{runId}/stream can re-derive
@@ -58,6 +55,7 @@ public sealed class DurableTaskRunEnqueuer(TaskHubClient client, bool runVisionQ
         }
         catch (OrchestrationAlreadyExistsException)
         {
+            // Deliberately ignored: the run already exists, so the caller attaches to it - see above.
         }
 
         return runId;

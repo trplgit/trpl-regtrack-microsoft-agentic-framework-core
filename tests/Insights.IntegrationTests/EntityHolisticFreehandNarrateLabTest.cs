@@ -163,7 +163,7 @@ public sealed class EntityHolisticFreehandNarrateLabTest(ITestOutputHelper outpu
         var callLog = new List<(string Sql, int ResultLength)>();
         var narrateInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "v2/03_narrative_analyst_holistic.md"));
         var narrateAgent = new MafAnalystNarrativeAgent(
-            MafAgentFactory.CreateJsonAgent(endpoint, model, apiKey, "AnalystNarrativeHolisticAgent", "Traces cross-dimension root cause for the whole fixed Holistic Insights report.", narrateInstructions),
+            MafAgentFactory.CreateJsonAgent(new MafAgentSettings(endpoint, model, apiKey, "AnalystNarrativeHolisticAgent", "Traces cross-dimension root cause for the whole fixed Holistic Insights report.", narrateInstructions)),
             readOnlySqlConnectionString: connectionString,
             onSqlToolInvoked: async (runId, sql, result, success) =>
             {
@@ -173,23 +173,23 @@ public sealed class EntityHolisticFreehandNarrateLabTest(ITestOutputHelper outpu
                 await toolLog.RecordAsync(runId, "analyze_and_narrate_holistic", "fetch_scoped_sql_data", sql, success, result.Length);
             });
 
-        var narrateResult = await narrateAgent.AnalyzeAndNarrateHolisticAsync(
+        var narrateResult = await narrateAgent.AnalyzeAndNarrateHolisticAsync(new AnalystHolisticNarrativeRequest(
             plan, assertions, findings, rowsJsonByDim, controlTotalsJsonByDim, dataQualityJsonByDim,
-            userId: UserId, customerId: TenantId, runId: labRunId);
+            UserId: UserId, CustomerId: TenantId, RunId: labRunId));
         output.WriteLine($"Narrate: {narrateResult.TotalTokens} tokens, {narrateResult.Value.Blocks.Count} blocks. SQL tool calls: {callLog.Count}");
         foreach (var block in narrateResult.Value.Blocks)
             output.WriteLine($"  [{block.Block}] {block.Prose?[..Math.Min(160, block.Prose?.Length ?? 0)]}");
 
         // Render: UNCHANGED - the exact same template every real fixed_holistic run uses.
         var renderInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "05_report_html_fixed_holistic.md"));
-        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(
+        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(new MafAgentSettings(
             endpoint, model, apiKey, "FixedHolisticReportHtmlAgent", "Renders the fixed Holistic Insights report as self-contained HTML.",
-            renderInstructions));
-        var renderResult = await renderAgent.RenderAsync(
+            renderInstructions)));
+        var renderResult = await renderAgent.RenderAsync(new ReportRenderRequest(
             plan, narrateResult.Value, assertions, "Minda Corporation Group", "fixed_holistic", DateTime.UtcNow,
-            locationRows: locationRows,
-            dimensionRowsJson: null,
-            dimensionControlTotalsJson: null);
+            LocationRows: locationRows,
+            DimensionRowsJson: null,
+            DimensionControlTotalsJson: null));
 
         // [ADDED 2026-09-23, EXTENDED 2026-09-23] The real deterministic post-generation injectors
         // production runs - the render agent never authors any of these panes itself (each one's

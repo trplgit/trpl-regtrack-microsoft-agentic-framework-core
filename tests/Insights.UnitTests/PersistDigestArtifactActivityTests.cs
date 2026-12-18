@@ -60,10 +60,7 @@ public sealed class PersistDigestArtifactActivityTests
         Assert.Equal(new DateOnly(2026, 9, 6), seenIdentity.WeekEnding);
         Assert.Equal(artifactId, seenIdentity.ArtifactId);
 
-        repository.Verify(r => r.CompleteAsync(
-            artifactId, It.IsAny<DateTime>(), "fallback", 3,
-            "insights-digests", "1300/free_digest/2026/09/9f3c1e7a4b2d4f10a1c2e3d4f5b6a7c8.html.enc",
-            It.IsAny<byte[]>(), "TRPLCryptoKey-001", It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        repository.Verify(r => r.CompleteAsync(It.Is<DigestArtifactCompletion>(q => q.ArtifactId == artifactId && q.Source == "fallback" && q.RecipientCount == 3 && q.BlobContainer == "insights-digests" && q.BlobPath == "1300/free_digest/2026/09/9f3c1e7a4b2d4f10a1c2e3d4f5b6a7c8.html.enc" && q.KeyVaultObjectName == "TRPLCryptoKey-001"), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

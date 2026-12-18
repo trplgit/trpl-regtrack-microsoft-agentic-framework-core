@@ -43,14 +43,14 @@ public sealed class NarrativeReflectionAgentManualRunTests(ITestOutputHelper out
         var plan = FixedHolisticComposition.Build();
 
         var narrativeInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "03_narrative.md"));
-        var narrativeAgent = new MafNarrativeAgent(MafAgentFactory.CreateJsonAgent(
-            endpoint, model, apiKey, "NarrativeAgent", "Writes prose from typed assertions only.", narrativeInstructions));
+        var narrativeAgent = new MafNarrativeAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
+            endpoint, model, apiKey, "NarrativeAgent", "Writes prose from typed assertions only.", narrativeInstructions)));
         var narrative = (await narrativeAgent.NarrateAsync(plan, assertions, findings)).Value;
         output.WriteLine($"Narrated {narrative.Blocks.Count} blocks");
 
         var reflectionInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "04_narrative_reflection.md"));
-        var reflectionAgent = new MafNarrativeReflectionAgent(MafAgentFactory.CreateJsonAgent(
-            endpoint, model, apiKey, "NarrativeReflectionAgent", "Critiques narrative prose for semantic errors.", reflectionInstructions));
+        var reflectionAgent = new MafNarrativeReflectionAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
+            endpoint, model, apiKey, "NarrativeReflectionAgent", "Critiques narrative prose for semantic errors.", reflectionInstructions)));
         var reflection = (await reflectionAgent.ReflectAsync(narrative, assertions, findings)).Value;
 
         output.WriteLine("");

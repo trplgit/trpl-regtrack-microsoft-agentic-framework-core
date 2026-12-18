@@ -236,13 +236,8 @@ public sealed class ReadOnlySqlFetchTool
             return "Query must select FROM #scoped - it is the only tenant-scoped table available to you.";
 
         var lower = trimmed.ToLowerInvariant();
-        foreach (var keyword in ForbiddenKeywords)
-        {
-            if (lower.Contains(keyword))
-                return $"Query contains a disallowed keyword or construct: '{keyword}'.";
-        }
-
-        return null;
+        var forbidden = ForbiddenKeywords.FirstOrDefault(k => lower.Contains(k));
+        return forbidden is null ? null : $"Query contains a disallowed keyword or construct: '{forbidden}'.";
     }
 
     private static string Error(string reason) => JsonSerializer.Serialize(new { error = reason });

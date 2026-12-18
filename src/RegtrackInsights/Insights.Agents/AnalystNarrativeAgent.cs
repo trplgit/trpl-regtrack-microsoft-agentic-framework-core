@@ -31,6 +31,45 @@ internal sealed class FlexibleStringConverter : JsonConverter<string>
         writer.WriteStringValue(value);
 }
 
+/// <summary>Tenant memory access. All members null (or no object at all) means the feature is off.</summary>
+public sealed record TenantMemoryAccess(
+    IReportEncryptor? Encryptor = null,
+    IReportDecryptor? Decryptor = null,
+    string? BlobConnectionString = null,
+    string? ContainerName = null,
+    Func<string?, string, bool, Task>? OnWriteInvoked = null,
+    ITenantMemorySummarizer? Summarizer = null);
+
+/// <summary>Everything one single-dimension analyst narrative needs.</summary>
+public sealed record AnalystNarrativeRequest(
+    CompositionPlan Plan,
+    IReadOnlyList<Assertion> Assertions,
+    IReadOnlyList<Finding> Findings,
+    string DimensionName,
+    string DimensionRowsJson,
+    string? DimensionControlTotalsJson,
+    (NarrativeResult PreviousNarrative, IReadOnlyList<NarrativeReflectionIssue> Issues)? Revision = null,
+    int? UserId = null,
+    int? CustomerId = null,
+    string? RunId = null,
+    DateTime? WindowStart = null,
+    DateTime? WindowEnd = null);
+
+/// <summary>Everything one whole-report (all dimensions) analyst narrative needs.</summary>
+public sealed record AnalystHolisticNarrativeRequest(
+    CompositionPlan Plan,
+    IReadOnlyList<Assertion> Assertions,
+    IReadOnlyList<Finding> Findings,
+    IReadOnlyDictionary<string, string> DimensionRowsJsonByDimension,
+    IReadOnlyDictionary<string, string>? DimensionControlTotalsJsonByDimension = null,
+    IReadOnlyDictionary<string, string>? DataQualityJsonByDimension = null,
+    (NarrativeResult PreviousNarrative, IReadOnlyList<NarrativeReflectionIssue> Issues)? Revision = null,
+    int? UserId = null,
+    int? CustomerId = null,
+    string? RunId = null,
+    DateTime? WindowStart = null,
+    DateTime? WindowEnd = null);
+
 /// <summary>
 /// [ADDED 2026-09-20] prompts/v2/03_narrative_analyst.md - replaces INarrativeAgent +
 /// INarrativeReflectionAgent for the 5 freehand dimensions only (see the design doc:
@@ -77,20 +116,7 @@ public interface IAnalystNarrativeAgent
     /// all-time data while dimension_rows describes only the window, a real two-populations-
     /// disagreeing risk. Never accepted as JSON text the model writes.
     /// </summary>
-    Task<AgentCallResult<NarrativeResult>> AnalyzeAndNarrateAsync(
-        CompositionPlan plan,
-        IReadOnlyList<Assertion> assertions,
-        IReadOnlyList<Finding> findings,
-        string dimensionName,
-        string dimensionRowsJson,
-        string? dimensionControlTotalsJson,
-        (NarrativeResult PreviousNarrative, IReadOnlyList<NarrativeReflectionIssue> Issues)? revision = null,
-        int? userId = null,
-        int? customerId = null,
-        string? runId = null,
-        DateTime? windowStart = null,
-        DateTime? windowEnd = null,
-        CancellationToken cancellationToken = default);
+    Task<AgentCallResult<NarrativeResult>> AnalyzeAndNarrateAsync(AnalystNarrativeRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -112,7 +138,7 @@ public interface IAnalystNarrativeAgent
 /// real runId and a success flag, not just (sql, result) - still null in every real production
 /// wiring UNTIL PaidReportAgentsRegistration.cs wires SqlToolInvocationRecorder in.
 ///
-/// <paramref name="onMemoryWriteInvoked"/> [ADDED 2026-09-23] Same gap, same fix, for
+/// <see cref="TenantMemoryAccess.OnWriteInvoked"/> [ADDED 2026-09-23] Same gap, same fix, for
 /// write_tenant_memory - unlike the SQL tool this has never had ANY observability hook before now.
 /// </summary>
 public sealed class MafAnalystNarrativeAgent(
@@ -125,14 +151,7 @@ public sealed class MafAnalystNarrativeAgent(
     // narrating (injected as tenant_history) and gets a real write_tenant_memory tool, scoped to
     // exactly the one dimension this call is narrating - allowedDimensions is always a single-entry
     // list here, since AnalyzeAndNarrateAsync is always single-dimension (unlike v1's NarrateAsync).
-    IReportEncryptor? memoryEncryptor = null,
-    IReportDecryptor? memoryDecryptor = null,
-    string? memoryBlobConnectionString = null,
-    string? memoryContainerName = null,
-    Func<string?, string, bool, Task>? onMemoryWriteInvoked = null,
-    // [ADDED 2026-09-28] Summarises older memory entries when a section outgrows its limit - see
-    // ITenantMemorySummarizer. Null = the deterministic cut fallback only.
-    ITenantMemorySummarizer? memorySummarizer = null) : IAnalystNarrativeAgent
+    TenantMemoryAccess? memory = null) : IAnalystNarrativeAgent
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -141,33 +160,21 @@ public sealed class MafAnalystNarrativeAgent(
         Converters = { new FlexibleStringConverter() },
     };
 
-    public async Task<AgentCallResult<NarrativeResult>> AnalyzeAndNarrateAsync(
-        CompositionPlan plan,
-        IReadOnlyList<Assertion> assertions,
-        IReadOnlyList<Finding> findings,
-        string dimensionName,
-        string dimensionRowsJson,
-        string? dimensionControlTotalsJson,
-        (NarrativeResult PreviousNarrative, IReadOnlyList<NarrativeReflectionIssue> Issues)? revision = null,
-        int? userId = null,
-        int? customerId = null,
-        string? runId = null,
-        DateTime? windowStart = null,
-        DateTime? windowEnd = null,
-        CancellationToken cancellationToken = default)
+    public async Task<AgentCallResult<NarrativeResult>> AnalyzeAndNarrateAsync(AnalystNarrativeRequest request, CancellationToken cancellationToken = default)
     {
+        var (plan, assertions, findings, dimensionName, dimensionRowsJson, dimensionControlTotalsJson, revision, userId, customerId, runId, windowStart, windowEnd) = request;
         // [ADDED 2026-09-22] Tenant memory read-side: always injected, never a tool call (same
         // reasoning as dimension_rows itself) - resolved BEFORE the payload is built so it can be a
         // real field on it, not a separate round trip. Degrades to "" on any failure (Key
         // Vault/blob down) - see TenantMemoryTool's own doc comment; never blocks narration.
         TenantMemoryTool? memoryTool = null;
         var tenantHistory = "";
-        if (memoryEncryptor is not null && memoryDecryptor is not null && memoryBlobConnectionString is not null
-            && memoryContainerName is not null && customerId is not null)
+        if (memory is { Encryptor: { } memoryEncryptor, Decryptor: { } memoryDecryptor, BlobConnectionString: { } memoryBlobConnectionString, ContainerName: { } memoryContainerName }
+            && customerId is not null)
         {
             memoryTool = new TenantMemoryTool(
                 memoryEncryptor, memoryDecryptor, memoryBlobConnectionString, memoryContainerName,
-                customerId.Value, [dimensionName], memorySummarizer);
+                customerId.Value, [dimensionName], memory.Summarizer);
             var sections = await memoryTool.ReadSectionsAsync(cancellationToken);
             tenantHistory = sections.GetValueOrDefault(dimensionName, "");
         }
@@ -277,7 +284,7 @@ public sealed class MafAnalystNarrativeAgent(
                 string newSectionMarkdown)
             {
                 var result = await memoryTool.WriteTenantMemoryAsync(dimensionName, newSectionMarkdown);
-                await TryLogMemoryWriteAsync(onMemoryWriteInvoked, runId, dimensionName, result);
+                await TryLogMemoryWriteAsync(memory?.OnWriteInvoked, runId, dimensionName, result);
                 return result;
             }
 
@@ -332,31 +339,19 @@ public sealed class MafAnalystNarrativeAgent(
     /// dictionaries instead of one dimension's flat JSON), and keeping them apart means this
     /// addition cannot change AnalyzeAndNarrateAsync's own behaviour for any existing caller.
     /// </summary>
-    public async Task<AgentCallResult<NarrativeResult>> AnalyzeAndNarrateHolisticAsync(
-        CompositionPlan plan,
-        IReadOnlyList<Assertion> assertions,
-        IReadOnlyList<Finding> findings,
-        IReadOnlyDictionary<string, string> dimensionRowsJsonByDimension,
-        IReadOnlyDictionary<string, string>? dimensionControlTotalsJsonByDimension = null,
-        IReadOnlyDictionary<string, string>? dataQualityJsonByDimension = null,
-        (NarrativeResult PreviousNarrative, IReadOnlyList<NarrativeReflectionIssue> Issues)? revision = null,
-        int? userId = null,
-        int? customerId = null,
-        string? runId = null,
-        DateTime? windowStart = null,
-        DateTime? windowEnd = null,
-        CancellationToken cancellationToken = default)
+    public async Task<AgentCallResult<NarrativeResult>> AnalyzeAndNarrateHolisticAsync(AnalystHolisticNarrativeRequest request, CancellationToken cancellationToken = default)
     {
+        var (plan, assertions, findings, dimensionRowsJsonByDimension, dimensionControlTotalsJsonByDimension, dataQualityJsonByDimension, revision, userId, customerId, runId, windowStart, windowEnd) = request;
         var dimensionNames = dimensionRowsJsonByDimension.Keys.ToList();
 
         TenantMemoryTool? memoryTool = null;
         var tenantHistory = new Dictionary<string, string>();
-        if (memoryEncryptor is not null && memoryDecryptor is not null && memoryBlobConnectionString is not null
-            && memoryContainerName is not null && customerId is not null && dimensionNames.Count > 0)
+        if (memory is { Encryptor: { } memoryEncryptor, Decryptor: { } memoryDecryptor, BlobConnectionString: { } memoryBlobConnectionString, ContainerName: { } memoryContainerName }
+            && customerId is not null && dimensionNames.Count > 0)
         {
             memoryTool = new TenantMemoryTool(
                 memoryEncryptor, memoryDecryptor, memoryBlobConnectionString, memoryContainerName,
-                customerId.Value, dimensionNames, memorySummarizer);
+                customerId.Value, dimensionNames, memory.Summarizer);
             tenantHistory = (Dictionary<string, string>)await memoryTool.ReadSectionsAsync(cancellationToken);
         }
 
@@ -445,7 +440,7 @@ public sealed class MafAnalystNarrativeAgent(
                 string newSectionMarkdown)
             {
                 var result = await memoryTool.WriteTenantMemoryAsync(dimensionName, newSectionMarkdown);
-                await TryLogMemoryWriteAsync(onMemoryWriteInvoked, runId, dimensionName, result);
+                await TryLogMemoryWriteAsync(memory?.OnWriteInvoked, runId, dimensionName, result);
                 return result;
             }
 

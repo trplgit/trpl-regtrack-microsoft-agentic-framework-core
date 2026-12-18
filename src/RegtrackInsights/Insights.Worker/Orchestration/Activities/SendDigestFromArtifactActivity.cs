@@ -79,7 +79,7 @@ public sealed class SendDigestFromArtifactActivity(
                 string.IsNullOrWhiteSpace(input.Name) ? null : input.Name,
                 subject, html, settings.FromAddress, settings.FromName));
 
-            await repository.RecordOutcomeAsync(input.TenantId, input.UserId, weekEnding, "sent", providerUsed: sendResult.ProviderUsed);
+            await repository.RecordOutcomeAsync(new DigestSendOutcome(input.TenantId, input.UserId, weekEnding, "sent", ProviderUsed: sendResult.ProviderUsed));
 
             metrics.RecordSent("artifact", sendResult.ProviderUsed);
 
@@ -95,8 +95,8 @@ public sealed class SendDigestFromArtifactActivity(
 
             try
             {
-                await repository.RecordOutcomeAsync(input.TenantId, input.UserId, weekEnding, "failed",
-                    providerUsed: ex.ProviderName, detail: detail);
+                await repository.RecordOutcomeAsync(new DigestSendOutcome(input.TenantId, input.UserId, weekEnding, "failed",
+                    ProviderUsed: ex.ProviderName, Detail: detail));
             }
             catch
             {

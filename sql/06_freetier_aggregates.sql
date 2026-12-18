@@ -87,7 +87,7 @@ BEGIN
             send. See sql/01 for the evidence.
 
             [CORRECTED 2026-09-10] Now subtracts durable opt-outs (sql/16),
-            which did not exist when the TODO below was written. Opt-out
+            which did not exist when this was first written. Opt-out
             SURVIVES tier changes (Sec.5.4) - an upgrade/downgrade cycle must
             not silently re-subscribe someone who asked to stop. Without this,
             the gate's RecipientCount could show PROCEED with N recipients

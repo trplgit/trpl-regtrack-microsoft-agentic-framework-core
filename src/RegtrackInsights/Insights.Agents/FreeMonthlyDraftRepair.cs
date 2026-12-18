@@ -210,9 +210,8 @@ public static partial class FreeMonthlyDraftRepair
             foreach (var n in prompt.NamedFindings)
                 if (string.Equals(n.Candidate.EntityKind, "act", StringComparison.OrdinalIgnoreCase) && n.NamePlaceholder is { } np)
                     actPlaceholders.Add(np);
-            foreach (var e in prompt.Examples)
-                if (string.Equals(e.Example.EntityKind, "act", StringComparison.OrdinalIgnoreCase))
-                    actPlaceholders.Add(e.Placeholder);
+            foreach (var e in prompt.Examples.Where(x => string.Equals(x.Example.EntityKind, "act", StringComparison.OrdinalIgnoreCase)))
+                actPlaceholders.Add(e.Placeholder);
         }
 
         foreach (var paragraph in body.Replace("\r\n", "\n").Split("\n\n", StringSplitOptions.None))
@@ -408,16 +407,24 @@ public static partial class FreeMonthlyDraftRepair
                 {
                     // [FOUND LIVE 2026-10-08] "19 of the 19 expired licences ..." at the start of a sentence
                     // became "all 19 expired licences ..." - lowercase, and the validator rejected the email.
-                    var word = m.Groups["n"].Value == "1" ? "the only " : m.Groups["n"].Value == "2" ? "both " : $"all {m.Groups["n"].Value} ";
+                    var word = m.Groups["n"].Value switch
+                    {
+                        "1" => "the only ",
+                        "2" => "both ",
+                        var count => $"all {count} ",
+                    };
                     var atStart = sentence[..m.Index].TrimStart('*', ' ').Length == 0;
                     return atStart ? char.ToUpperInvariant(word[0]) + word[1..] : word;
                 });
 
                 if (actPlaceholders.Count > 0)
                     sentence = AtYourName().Replace(sentence, m =>
-                        actPlaceholders.Contains(m.Groups["p"].Value)
-                            ? (char.IsUpper(m.Value[0]) ? "Under " : "under ") + m.Groups["p"].Value
-                            : m.Value);
+                    {
+                        if (!actPlaceholders.Contains(m.Groups["p"].Value))
+                            return m.Value;
+                        var under = char.IsUpper(m.Value[0]) ? "Under " : "under ";
+                        return under + m.Groups["p"].Value;
+                    });
 
                 /*  [FOUND LIVE on PROD tenant 1008, 2026-09-24] "is one of 18 people sharing this
                     concentration, with 17 others" - the residual said twice in one sentence, and
@@ -894,10 +901,14 @@ public static partial class FreeMonthlyDraftRepair
     /// The mention allowance for a placeholder: a named thing twice, an example once, and no limit
     /// on the tokens that are not names at all ({{AS_AT}}, {{PREV_MONTH}}, {{DATE_n}}, site tokens).
     /// </summary>
-    private static int MaxMentionsFor(string placeholder) =>
-        placeholder.StartsWith("{{NAME_", StringComparison.Ordinal) && !placeholder.EndsWith("_AT}}", StringComparison.Ordinal) ? MaxNameMentions
-        : placeholder.StartsWith("{{EG_", StringComparison.Ordinal) && !placeholder.EndsWith("_AT}}", StringComparison.Ordinal) ? MaxExampleMentions
-        : int.MaxValue;
+    private static int MaxMentionsFor(string placeholder)
+    {
+        if (placeholder.EndsWith("_AT}}", StringComparison.Ordinal))
+            return int.MaxValue;
+        if (placeholder.StartsWith("{{NAME_", StringComparison.Ordinal))
+            return MaxNameMentions;
+        return placeholder.StartsWith("{{EG_", StringComparison.Ordinal) ? MaxExampleMentions : int.MaxValue;
+    }
 
     /// <summary>
     /// Stock phrases that place a figure in the whole scope. Useful once or twice, a stammer after.

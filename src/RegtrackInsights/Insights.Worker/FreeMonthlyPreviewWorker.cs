@@ -141,7 +141,7 @@ public sealed class FreeMonthlyPreviewWorker(
             (FreeDigest:Preview:ReplayDir), so prompt work survives the UAT database going away.   */
         if (configuration["FreeDigest:Preview:CaptureDir"] is { Length: > 0 } captureDir)
         {
-            await CaptureAsync(sp, Path.GetFullPath(captureDir), tenantId, tenantName, groups, slots, monthStart, localNow, monthly, cancellationToken);
+            await CaptureAsync(sp, new CaptureRequest(Path.GetFullPath(captureDir), tenantId, tenantName, groups, slots, monthStart, localNow, monthly), cancellationToken);
             return;
         }
 
@@ -270,11 +270,13 @@ public sealed class FreeMonthlyPreviewWorker(
         return null;
     }
 
-    private async Task CaptureAsync(
-        IServiceProvider sp, string captureDir, int tenantId, string tenantName, IReadOnlyList<DigestScopeGroup> groups,
-        IReadOnlyList<MonthlyDigestSlot> slots, DateOnly monthStart, DateTime localNow,
-        FreeMonthlySettings monthly, CancellationToken cancellationToken)
+    private sealed record CaptureRequest(
+        string CaptureDir, int TenantId, string TenantName, IReadOnlyList<DigestScopeGroup> Groups,
+        IReadOnlyList<MonthlyDigestSlot> Slots, DateOnly MonthStart, DateTime LocalNow, FreeMonthlySettings Monthly);
+
+    private async Task CaptureAsync(IServiceProvider sp, CaptureRequest request, CancellationToken cancellationToken)
     {
+        var (captureDir, tenantId, tenantName, groups, slots, monthStart, localNow, monthly) = request;
         var repository = sp.GetRequiredService<IFreeMonthlyDigestRepository>();
         var captured = 0;
         var refused = 0;
@@ -338,13 +340,17 @@ public sealed class FreeMonthlyPreviewWorker(
             summary.AppendLine($"REPLAY from {Path.GetFullPath(replayDir)}: {users.Count} captured scope group(s), no database used for slot data.");
 
             var forced = configuration.GetValue<int?>("FreeDigest:UserId");
-            var chosen = forced is { } f
-                ? users.Contains(f)
-                    ? [f]
-                    : throw new InvalidOperationException($"Tenant {tenantId} has no capture for user {f}. Captured: {string.Join(", ", users)}.")
-                : string.Equals(configuration["FreeDigest:Preview:Groups"], "all", StringComparison.OrdinalIgnoreCase)
-                    ? users
-                    : users.Take(int.TryParse(configuration["FreeDigest:Preview:Groups"], out var n) && n > 0 ? n : 1).ToList();
+            var replayLimit = configuration["FreeDigest:Preview:Groups"];
+            var replayCount = int.TryParse(replayLimit, out var n) && n > 0 ? n : 1;
+            var chosen = string.Equals(replayLimit, "all", StringComparison.OrdinalIgnoreCase)
+                ? users
+                : users.Take(replayCount).ToList();
+            if (forced is { } f)
+            {
+                if (!users.Contains(f))
+                    throw new InvalidOperationException($"Tenant {tenantId} has no capture for user {f}. Captured: {string.Join(", ", users)}.");
+                chosen = [f];
+            }
 
             return chosen.Select(u => new DigestScopeGroup($"replay-u{u}", u, [])).ToList();
         }
@@ -381,9 +387,9 @@ public sealed class FreeMonthlyPreviewWorker(
             /*  COST CONTROL. A tenant can have many scope groups (1285 has 6), and every group is a
                 full set of LLM calls. The preview defaults to the FIRST group only - enough to judge
                 the writing - and takes the rest on request.                                       */
-            var take = string.Equals(groupLimit, "all", StringComparison.OrdinalIgnoreCase)
-                ? resolved.Groups.Count
-                : int.TryParse(groupLimit, out var n) && n > 0 ? n : 1;
+            var take = int.TryParse(groupLimit, out var n) && n > 0 ? n : 1;
+            if (string.Equals(groupLimit, "all", StringComparison.OrdinalIgnoreCase))
+                take = resolved.Groups.Count;
 
             if (take < resolved.Groups.Count)
                 summary.AppendLine($"previewing {take} of {resolved.Groups.Count} scope group(s) - pass --FreeDigest:Preview:Groups=all for every group.");

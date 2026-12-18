@@ -103,13 +103,11 @@ public static partial class FreeDigestValidator
 
         var scannable = SanctionedClosing().Replace(body, string.Empty);
 
-        foreach (var marker in WordBoundaryLeakMarkers)
-            if (Regex.IsMatch(scannable, $@"\b{Regex.Escape(marker)}\b", RegexOptions.IgnoreCase))
-                failures.Add($"contains '{marker}' outside the sanctioned closing - the digest has no location/department/Act data to draw this from");
+        foreach (var marker in WordBoundaryLeakMarkers.Where(x => Regex.IsMatch(scannable, $@"\b{Regex.Escape(x)}\b", RegexOptions.IgnoreCase)))
+            failures.Add($"contains '{marker}' outside the sanctioned closing - the digest has no location/department/Act data to draw this from");
 
-        foreach (var marker in CapitalisedSuffixLeakMarkers)
-            if (Regex.IsMatch(scannable, $@"\b{Regex.Escape(marker)}\b"))
-                failures.Add($"contains '{marker}' outside the sanctioned closing - the digest has no location/department/Act data to draw this from");
+        foreach (var marker in CapitalisedSuffixLeakMarkers.Where(x => Regex.IsMatch(scannable, $@"\b{Regex.Escape(x)}\b")))
+            failures.Add($"contains '{marker}' outside the sanctioned closing - the digest has no location/department/Act data to draw this from");
 
         if (NamedAct().IsMatch(scannable))
             failures.Add("names an Act - the digest has no Act data to draw this from");

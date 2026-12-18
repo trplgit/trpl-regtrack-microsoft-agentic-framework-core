@@ -73,7 +73,7 @@ public sealed class FreeMonthlySettings
             FileNotFoundException inside an activity. Every digest uses these prompts, so a worker
             that cannot find them refuses to start.                                              */
         var root = Path.IsPathRooted(promptDirectory) ? promptDirectory : Path.Combine(AppContext.BaseDirectory, promptDirectory);
-        var files = new[] { FreeMonthlyPromptFiles.SharedRules() }
+        var files = new[] { FreeMonthlyPromptFiles.SharedRules }
             .Concat(slots.Select(FreeMonthlyPromptFiles.ForSlot));
         foreach (var file in files)
             if (!File.Exists(Path.Combine(root, file)))
@@ -257,8 +257,8 @@ public sealed class FreeMonthlyDigestComposer(
             if (attempt >= maxAttempts)
             {
                 logger.LogWarning(
-                    "FreeMonthlyDigestComposer: tenant {TenantId} user {UserId} {Slot} - LLM body REJECTED on attempt {Attempt} of {MaxAttempts}, falling back. Tokens spent anyway: {InputTokens} in / {OutputTokens} out. {Reason}\nRejected body was:\n{Body}",
-                    tenantId, representativeUserId, edition.Slot, attempt, maxAttempts, inputTokens, outputTokens, reason, draft.Body);
+                    "FreeMonthlyDigestComposer: tenant {TenantId} user {UserId} {Slot} - LLM body REJECTED on attempt {Attempt} of {MaxAttempts}, falling back. Tokens spent anyway: {InputTokens} in / {OutputTokens} out. {Reason} Rejected body length: {BodyLength} chars (body not logged - it carries tenant compliance data, CWE-532).",
+                    tenantId, representativeUserId, edition.Slot, attempt, maxAttempts, inputTokens, outputTokens, reason, draft.Body.Length);
                 break;
             }
 

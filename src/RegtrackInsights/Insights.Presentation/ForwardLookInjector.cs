@@ -73,9 +73,13 @@ public static partial class ForwardLookInjector
         bool haveRisk,
         bool haveBuckets)
     {
-        var due = haveRisk ? risk!.DueInWindow
-            : pipelineTotals?.DueNext90d > 0 ? pipelineTotals.DueNext90d
-            : rows!.Sum(r => r.DueCount);
+        int due;
+        if (haveRisk)
+            due = risk!.DueInWindow;
+        else if (pipelineTotals?.DueNext90d > 0)
+            due = pipelineTotals.DueNext90d;
+        else
+            due = rows!.Sum(r => r.DueCount);
 
         var sb = new StringBuilder();
         sb.Append("<article class=\"di-kpi di-kpi--span12 di-kpi--fwd\">");
@@ -190,10 +194,11 @@ public static partial class ForwardLookInjector
         var clean = Math.Max(0, ct.CleanAtRisk);
         var healthy = Math.Max(0, ct.Healthy);
 
-        var (tone, label, bg, fg) =
-            carried > 0 && carried >= clean && carried >= healthy ? ("bad", "Carried forward", "#fcebea", "#b3261e")
-            : clean > 0 && clean >= healthy ? ("warn", "At risk", "#fdf3e2", "#b45708")
-            : ("ok", "On track", "#e9f6ee", "#1e8a4a");
+        var (tone, label, bg, fg) = ("ok", "On track", "#e9f6ee", "#1e8a4a");
+        if (carried > 0 && carried >= clean && carried >= healthy)
+            (tone, label, bg, fg) = ("bad", "Carried forward", "#fcebea", "#b3261e");
+        else if (clean > 0 && clean >= healthy)
+            (tone, label, bg, fg) = ("warn", "At risk", "#fdf3e2", "#b45708");
 
         return $"<span class=\"di-kpi__tag di-kpi__tag--{tone}\" style=\"background:{bg};color:{fg}\">"
              + "<span class=\"di-kpi__dot\"></span>" + label + "</span>";

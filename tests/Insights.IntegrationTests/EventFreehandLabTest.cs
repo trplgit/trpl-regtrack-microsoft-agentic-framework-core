@@ -52,9 +52,9 @@ public sealed class EventFreehandLabTest(ITestOutputHelper output)
         var dataQualityJson = System.Text.Json.JsonSerializer.Serialize(evt.DataQuality);
 
         var compositionInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "02_composition_freehand_event.md"));
-        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(
+        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             endpoint, model, apiKey, "FreehandCompositionEventAgent", "Decides structure/hero/emphasis for a freehand Event insight from real tenant data.",
-            compositionInstructions));
+            compositionInstructions)));
         var composeResult = await compositionAgent.ComposeAsync(evt.Assertions, evt.Findings, rowsJson, controlTotalsJson, dataQualityJson);
         var plan = composeResult.Value;
         output.WriteLine($"[{label}] Compose: {composeResult.TotalTokens} tokens. Hero: {plan.Hero.Block} - {plan.Hero.Reason}");
@@ -62,9 +62,9 @@ public sealed class EventFreehandLabTest(ITestOutputHelper output)
             output.WriteLine($"  Block: {block.Block} - {block.Emphasis}");
 
         var narrateInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "v2/03_narrative_analyst.md"));
-        var narrateAgent = new MafAnalystNarrativeAgent(MafAgentFactory.CreateJsonAgent(
-            endpoint, model, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions));
-        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(plan, evt.Assertions, evt.Findings, "Event", rowsJson, controlTotalsJson);
+        var narrateAgent = new MafAnalystNarrativeAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
+            endpoint, model, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions)));
+        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(new AnalystNarrativeRequest(plan, evt.Assertions, evt.Findings, "Event", rowsJson, controlTotalsJson));
         output.WriteLine($"[{label}] Narrate: {narrateResult.TotalTokens} tokens.");
         foreach (var block in narrateResult.Value.Blocks)
         {
@@ -75,14 +75,14 @@ public sealed class EventFreehandLabTest(ITestOutputHelper output)
         }
 
         var renderInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "05_report_html_dimension_selection_event.md"));
-        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(
+        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(new MafAgentSettings(
             endpoint, model, apiKey, "DimensionSelectionEventReportHtmlAgent", "Renders a freehand-composed Event insight as self-contained HTML.",
-            renderInstructions));
-        var renderResult = await renderAgent.RenderAsync(
+            renderInstructions)));
+        var renderResult = await renderAgent.RenderAsync(new ReportRenderRequest(
             plan, narrateResult.Value, evt.Assertions, "Minda Corporation Group", "dimension_selection", DateTime.UtcNow,
-            locationRows: null,
-            dimensionRowsJson: new Dictionary<string, string> { ["Event"] = rowsJson },
-            dimensionControlTotalsJson: new Dictionary<string, string> { ["Event"] = controlTotalsJson });
+            LocationRows: null,
+            DimensionRowsJson: new Dictionary<string, string> { ["Event"] = rowsJson },
+            DimensionControlTotalsJson: new Dictionary<string, string> { ["Event"] = controlTotalsJson }));
         output.WriteLine($"[{label}] Render: {renderResult.TotalTokens} tokens.");
 
         var html = PoppinsFontInjector.Inject(renderResult.Value);

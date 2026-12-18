@@ -51,21 +51,21 @@ public sealed class SqlFetchToolLabTest(ITestOutputHelper output)
 
         var compositionPromptFile = $"02_composition_freehand_{dimension.ToLowerInvariant()}.md";
         var compositionInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, compositionPromptFile));
-        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(
+        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             endpoint, model, apiKey, $"FreehandComposition{dimension}Agent", $"Decides structure/hero/emphasis for a freehand {dimension} insight from real tenant data.",
-            compositionInstructions));
+            compositionInstructions)));
         var composeResult = await compositionAgent.ComposeAsync(assertions, findings, rowsJson, controlTotalsJson, dataQualityJson);
         var plan = composeResult.Value;
         output.WriteLine($"[{label}/{dimension}] Compose: {composeResult.TotalTokens} tokens.");
 
         var narrateInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "v2/03_narrative_analyst.md"));
-        var narrateAgent = new MafAnalystNarrativeAgent(MafAgentFactory.CreateJsonAgent(
-            endpoint, model, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions),
+        var narrateAgent = new MafAnalystNarrativeAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
+            endpoint, model, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions)),
             readOnlySqlConnectionString: connectionString);
 
-        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(
+        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(new AnalystNarrativeRequest(
             plan, assertions, findings, dimension, rowsJson, controlTotalsJson,
-            userId: userId, customerId: customerId);
+            UserId: userId, CustomerId: customerId));
         output.WriteLine($"[{label}/{dimension}] Narrate: {narrateResult.TotalTokens} tokens.");
         foreach (var block in narrateResult.Value.Blocks)
         {
@@ -80,14 +80,14 @@ public sealed class SqlFetchToolLabTest(ITestOutputHelper output)
 
         var renderPromptFile = $"05_report_html_dimension_selection_{dimension.ToLowerInvariant()}.md";
         var renderInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, renderPromptFile));
-        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(
+        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(new MafAgentSettings(
             endpoint, model, apiKey, $"DimensionSelection{dimension}ReportHtmlAgent", $"Renders a freehand-composed {dimension} insight as self-contained HTML.",
-            renderInstructions));
-        var renderResult = await renderAgent.RenderAsync(
+            renderInstructions)));
+        var renderResult = await renderAgent.RenderAsync(new ReportRenderRequest(
             plan, narrateResult.Value, assertions, "Tenant29 Test Co", "dimension_selection", DateTime.UtcNow,
-            locationRows: null,
-            dimensionRowsJson: new Dictionary<string, string> { [dimension] = rowsJson },
-            dimensionControlTotalsJson: new Dictionary<string, string> { [dimension] = controlTotalsJson });
+            LocationRows: null,
+            DimensionRowsJson: new Dictionary<string, string> { [dimension] = rowsJson },
+            DimensionControlTotalsJson: new Dictionary<string, string> { [dimension] = controlTotalsJson }));
         output.WriteLine($"[{label}/{dimension}] Render: {renderResult.TotalTokens} tokens.");
 
         var html = PoppinsFontInjector.Inject(renderResult.Value);

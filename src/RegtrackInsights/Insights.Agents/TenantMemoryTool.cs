@@ -213,9 +213,10 @@ public sealed class TenantMemoryTool
                 using var contentStream = new MemoryStream(envelope.Content, writable: false);
                 await blob.UploadAsync(contentStream, uploadOptions);
 
-                return summarized > 0
-                    ? JsonSerializer.Serialize(new { ok = true, summarized_older_runs = summarized, stored_chars = newSectionMarkdown.Length })
-                    : compacted.Changed
+                if (summarized > 0)
+                    return JsonSerializer.Serialize(new { ok = true, summarized_older_runs = summarized, stored_chars = newSectionMarkdown.Length });
+
+                return compacted.Changed
                         ? JsonSerializer.Serialize(new { ok = true, compacted = true, shortened_older_runs = compacted.Shortened, removed_oldest_runs = compacted.Removed, stored_chars = newSectionMarkdown.Length })
                         : "{\"ok\":true}";
             }

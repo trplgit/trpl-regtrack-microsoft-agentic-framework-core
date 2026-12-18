@@ -98,7 +98,9 @@ public static class MonthlyDigestCalendar
         var itsSunday = edition.Sunday.ToDateTime(new TimeOnly(23, 59, 59));
         var preferred = itsSunday <= localNow ? itsSunday : localNow;
 
-        var asOf = preferred < start ? start : preferred > end ? end : preferred;
+        // Clamped to the edition's window; start wins if the two ever cross.
+        var notAfterEnd = preferred > end ? end : preferred;
+        var asOf = notAfterEnd < start ? start : notAfterEnd;
         return DateTime.SpecifyKind(asOf, DateTimeKind.Unspecified);
     }
 

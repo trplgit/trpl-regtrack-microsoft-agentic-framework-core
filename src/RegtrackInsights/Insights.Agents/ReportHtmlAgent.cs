@@ -7,6 +7,28 @@ using Microsoft.Agents.AI;
 
 namespace Insights.Agents;
 
+/// <summary>Everything one report render needs.</summary>
+/// <param name="PreviousVisualIssue">
+/// [ADDED 2026-09-14] Set only on a retry triggered by VisionQaActivity finding a real visual
+/// defect in the PREVIOUS render attempt (overlap, content escaping its container, broken/
+/// collapsed structure) - the vision model's own concrete description of exactly what was
+/// wrong, so this attempt can fix that specific problem rather than blindly re-rolling the
+/// same prompt. Null on a first attempt, and null on a retry triggered by a structure-gate
+/// violation instead (that gate's own diagnostics are not user-safe/agent-safe text - see
+/// PublishGateResult's own doc comment on why gate internals never travel past the gate).
+/// </param>
+public sealed record ReportRenderRequest(
+    CompositionPlan Plan,
+    NarrativeResult Narrative,
+    IReadOnlyList<Assertion> Assertions,
+    string TenantName,
+    string ReportType,
+    DateTime GeneratedAt,
+    IReadOnlyList<LocationRow>? LocationRows = null,
+    IReadOnlyDictionary<string, string>? DimensionRowsJson = null,
+    IReadOnlyDictionary<string, string>? DimensionControlTotalsJson = null,
+    string? PreviousVisualIssue = null);
+
 public interface IReportHtmlAgent
 {
     /// <summary>
@@ -60,27 +82,7 @@ public interface IReportHtmlAgent
     /// values") - the fix is giving it the real numbers, not asking it to guess harder. Null/empty
     /// for every report type that does not need it.
     /// </summary>
-    /// <param name="previousVisualIssue">
-    /// [ADDED 2026-09-14] Set only on a retry triggered by VisionQaActivity finding a real visual
-    /// defect in the PREVIOUS render attempt (overlap, content escaping its container, broken/
-    /// collapsed structure) - the vision model's own concrete description of exactly what was
-    /// wrong, so this attempt can fix that specific problem rather than blindly re-rolling the
-    /// same prompt. Null on a first attempt, and null on a retry triggered by a structure-gate
-    /// violation instead (that gate's own diagnostics are not user-safe/agent-safe text - see
-    /// PublishGateResult's own doc comment on why gate internals never travel past the gate).
-    /// </param>
-    Task<AgentCallResult<string>> RenderAsync(
-        CompositionPlan plan,
-        NarrativeResult narrative,
-        IReadOnlyList<Assertion> assertions,
-        string tenantName,
-        string reportType,
-        DateTime generatedAt,
-        IReadOnlyList<LocationRow>? locationRows = null,
-        IReadOnlyDictionary<string, string>? dimensionRowsJson = null,
-        IReadOnlyDictionary<string, string>? dimensionControlTotalsJson = null,
-        string? previousVisualIssue = null,
-        CancellationToken cancellationToken = default);
+    Task<AgentCallResult<string>> RenderAsync(ReportRenderRequest request, CancellationToken cancellationToken = default);
 }
 
 /// <inheritdoc cref="IReportHtmlAgent"/>
@@ -91,19 +93,9 @@ public sealed partial class MafReportHtmlAgent(AIAgent agent) : IReportHtmlAgent
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
     };
 
-    public async Task<AgentCallResult<string>> RenderAsync(
-        CompositionPlan plan,
-        NarrativeResult narrative,
-        IReadOnlyList<Assertion> assertions,
-        string tenantName,
-        string reportType,
-        DateTime generatedAt,
-        IReadOnlyList<LocationRow>? locationRows = null,
-        IReadOnlyDictionary<string, string>? dimensionRowsJson = null,
-        IReadOnlyDictionary<string, string>? dimensionControlTotalsJson = null,
-        string? previousVisualIssue = null,
-        CancellationToken cancellationToken = default)
+    public async Task<AgentCallResult<string>> RenderAsync(ReportRenderRequest request, CancellationToken cancellationToken = default)
     {
+        var (plan, narrative, assertions, tenantName, reportType, generatedAt, locationRows, dimensionRowsJson, dimensionControlTotalsJson, previousVisualIssue) = request;
         // Each value is already a real JSON string (extracted from the dimension's own serialized
         // Rows/ControlTotals) - parsed back into JsonElement so it nests as real JSON in the
         // payload below, not as an escaped string the render agent would have to un-escape itself.

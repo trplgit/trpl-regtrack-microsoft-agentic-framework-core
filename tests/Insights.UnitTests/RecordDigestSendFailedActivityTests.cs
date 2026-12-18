@@ -20,8 +20,7 @@ public sealed class RecordDigestSendFailedActivityTests
         var recorded = await new RecordDigestSendFailedActivity(repo.Object, NullLogger<RecordDigestSendFailedActivity>.Instance).RunAsync(Input);
 
         Assert.True(recorded);
-        repo.Verify(r => r.RecordOutcomeAsync(23, 357, new DateOnly(2026, 8, 23), "failed", null, "SendGrid",
-            "failed after 3 attempts: 503", It.IsAny<CancellationToken>()), Times.Once);
+        repo.Verify(r => r.RecordOutcomeAsync(It.Is<DigestSendOutcome>(q => q.CustomerId == 23 && q.UserId == 357 && q.WeekEnding == new DateOnly(2026, 8, 23) && q.Outcome == "failed" && q.Source == null && q.ProviderUsed == "SendGrid" && q.Detail == "failed after 3 attempts: 503"), It.IsAny<CancellationToken>()), Times.Once);
         repo.Verify(r => r.SuppressAsync(It.IsAny<int>(), It.IsAny<long>(), It.IsAny<Insights.Domain.DigestSuppressionReason>(),
             It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -36,7 +35,6 @@ public sealed class RecordDigestSendFailedActivityTests
         var recorded = await new RecordDigestSendFailedActivity(repo.Object, NullLogger<RecordDigestSendFailedActivity>.Instance).RunAsync(Input);
 
         Assert.False(recorded);
-        repo.Verify(r => r.RecordOutcomeAsync(It.IsAny<int>(), It.IsAny<long>(), It.IsAny<DateOnly>(), It.IsAny<string>(),
-            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        repo.Verify(r => r.RecordOutcomeAsync(It.IsAny<DigestSendOutcome>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

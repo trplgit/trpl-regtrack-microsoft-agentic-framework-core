@@ -44,7 +44,11 @@ public static partial class FreeTierReaderTerms
 
         // [2026-10-08] The procs' comparison label, copied verbatim: "15 people have an unusually large share ...".
         text = UnusualShare().Replace(text, m =>
-            (m.Groups["a"].Success ? (char.IsUpper(m.Value[0]) ? "A " : "a ") : string.Empty) + "high share");
+        {
+            if (!m.Groups["a"].Success)
+                return "high share";
+            return char.IsUpper(m.Value[0]) ? "A high share" : "a high share";
+        });
 
         // [2026-10-08] One measure per sentence: "...2,240 overdue compliances; 9 other locations ..." becomes two sentences.
         text = Semicolon().Replace(text, m => ". " + m.Groups[1].Value + char.ToUpperInvariant(m.Groups[2].Value[0]));

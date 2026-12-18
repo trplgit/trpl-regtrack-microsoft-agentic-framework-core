@@ -236,9 +236,8 @@ public static partial class FreeMonthlyDigestValidator
             if (sentence.Trim().Length > 0)
                 problems.AddRange(SentenceProblems(sentence, prompt));
 
-        foreach (var phrase in BannedPhrases)
-            if (Regex.IsMatch(stripped, $@"\b{Regex.Escape(phrase)}\b", RegexOptions.IgnoreCase))
-                problems.Add($"contains the banned word '{phrase}'");
+        foreach (var phrase in BannedPhrases.Where(p => Regex.IsMatch(stripped, $@"\b{Regex.Escape(p)}\b", RegexOptions.IgnoreCase)))
+            problems.Add($"contains the banned word '{phrase}'");
 
         // [2026-10-07] No "three" exemption any more - every figure is digits (see Validate).
         foreach (Match m in NumberWord().Matches(stripped))
@@ -762,9 +761,8 @@ public static partial class FreeMonthlyDigestValidator
 
 
         // -- banned words ----------------------------------------------------------------------
-        foreach (var phrase in BannedPhrases)
-            if (Regex.IsMatch(stripped, $@"\b{Regex.Escape(phrase)}\b", RegexOptions.IgnoreCase))
-                failures.Add($"contains the banned word '{phrase}'");
+        foreach (var phrase in BannedPhrases.Where(p => Regex.IsMatch(stripped, $@"\b{Regex.Escape(p)}\b", RegexOptions.IgnoreCase)))
+            failures.Add($"contains the banned word '{phrase}'");
 
         // -- invented names: capitalised word, not sentence-initial ------------------------------
         var nameScan = stripped.Replace("**", string.Empty);
@@ -797,9 +795,8 @@ public static partial class FreeMonthlyDigestValidator
             else if (bold > 6)   // the lead figure and up to two insight spans (2026-09-24)
                 failures.Add("bolds more than a figure and its impact in one paragraph");
 
-            foreach (var line in paragraph.Split('\n'))
-                if (ListOrHeading().IsMatch(line))
-                    failures.Add("contains a bullet, numbered line or heading");
+            foreach (var _ in paragraph.Split('\n').Where(line => ListOrHeading().IsMatch(line)))
+                failures.Add("contains a bullet, numbered line or heading");
         }
 
         var words = stripped.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;

@@ -43,10 +43,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     public Task<DimensionResult<LocationControlTotals, LocationRow>> GetLocationAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
         ExecuteAsync<LocationControlTotals, LocationRow>(
-            "Location", "dbo.usp_Insights_Dimension_Location",
-            scopeDeniedCode: LocationErrorBase,
-            reconciliationCodes: [LocationErrorBase + 1, LocationErrorBase + 2],
-            dictionaryGapCodes: [],
+            new DimensionProcedure("Location", "dbo.usp_Insights_Dimension_Location", ScopeDeniedCode: LocationErrorBase, ReconciliationCodes: [LocationErrorBase + 1, LocationErrorBase + 2], DictionaryGapCodes: []),
             userId, customerId,
             new { UserID = userId, CustomerID = customerId, WindowStart = windowStart, WindowEnd = windowEnd, AsOf = asOf },
             null, cancellationToken);
@@ -59,10 +56,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     public Task<DimensionResult<EntityControlTotals, EntityRow>> GetEntityAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
         ExecuteAsync<EntityControlTotals, EntityRow>(
-            "Entity", "dbo.usp_Insights_Dimension_Entity",
-            scopeDeniedCode: EntityErrorBase,
-            reconciliationCodes: [EntityErrorBase + 1, EntityErrorBase + 2],
-            dictionaryGapCodes: [],
+            new DimensionProcedure("Entity", "dbo.usp_Insights_Dimension_Entity", ScopeDeniedCode: EntityErrorBase, ReconciliationCodes: [EntityErrorBase + 1, EntityErrorBase + 2], DictionaryGapCodes: []),
             userId, customerId,
             new { UserID = userId, CustomerID = customerId, WindowStart = windowStart, WindowEnd = windowEnd, AsOf = asOf },
             ReadEntityControlTotalsAsync, cancellationToken);
@@ -77,10 +71,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     public Task<DimensionResult<RiskControlTotals, RiskRow>> GetRiskAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
         ExecuteAsync<RiskControlTotals, RiskRow>(
-            "Risk", "dbo.usp_Insights_Dimension_Risk",
-            scopeDeniedCode: RiskErrorBase,
-            reconciliationCodes: [RiskErrorBase + 1, RiskErrorBase + 2],
-            dictionaryGapCodes: [RiskErrorBase + 5, RiskErrorBase + 6],
+            new DimensionProcedure("Risk", "dbo.usp_Insights_Dimension_Risk", ScopeDeniedCode: RiskErrorBase, ReconciliationCodes: [RiskErrorBase + 1, RiskErrorBase + 2], DictionaryGapCodes: [RiskErrorBase + 5, RiskErrorBase + 6]),
             userId, customerId,
             new { UserID = userId, CustomerID = customerId, WindowStart = windowStart, WindowEnd = windowEnd, AsOf = asOf },
             null, cancellationToken);
@@ -95,10 +86,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     public Task<DimensionResult<NatureControlTotals, NatureRow>> GetNatureAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
         ExecuteAsync<NatureControlTotals, NatureRow>(
-            "Nature", "dbo.usp_Insights_Dimension_Nature",
-            scopeDeniedCode: NatureErrorBase,
-            reconciliationCodes: [NatureErrorBase + 1, NatureErrorBase + 2, NatureErrorBase + 3],
-            dictionaryGapCodes: [NatureErrorBase + 5, NatureErrorBase + 6],
+            new DimensionProcedure("Nature", "dbo.usp_Insights_Dimension_Nature", ScopeDeniedCode: NatureErrorBase, ReconciliationCodes: [NatureErrorBase + 1, NatureErrorBase + 2, NatureErrorBase + 3], DictionaryGapCodes: [NatureErrorBase + 5, NatureErrorBase + 6]),
             userId, customerId,
             new { UserID = userId, CustomerID = customerId, WindowStart = windowStart, WindowEnd = windowEnd, AsOf = asOf },
             null, cancellationToken);
@@ -110,10 +98,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     public Task<DimensionResult<DepartmentsControlTotals, DepartmentsRow>> GetDepartmentsAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
         ExecuteAsync<DepartmentsControlTotals, DepartmentsRow>(
-            "Departments", "dbo.usp_Insights_Dimension_Departments",
-            scopeDeniedCode: DepartmentsErrorBase,
-            reconciliationCodes: [DepartmentsErrorBase + 1, DepartmentsErrorBase + 2],
-            dictionaryGapCodes: [DepartmentsErrorBase + 5],
+            new DimensionProcedure("Departments", "dbo.usp_Insights_Dimension_Departments", ScopeDeniedCode: DepartmentsErrorBase, ReconciliationCodes: [DepartmentsErrorBase + 1, DepartmentsErrorBase + 2], DictionaryGapCodes: [DepartmentsErrorBase + 5]),
             userId, customerId,
             new { UserID = userId, CustomerID = customerId, WindowStart = windowStart, WindowEnd = windowEnd, AsOf = asOf },
             null, cancellationToken);
@@ -129,10 +114,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     public Task<DimensionResult<ActControlTotals, ActRow>> GetActAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
         ExecuteAsync<ActControlTotals, ActRow>(
-            "Act", "dbo.usp_Insights_Dimension_Act",
-            scopeDeniedCode: ActErrorBase,
-            reconciliationCodes: [ActErrorBase + 1, ActErrorBase + 2, ActErrorBase + 3],
-            dictionaryGapCodes: [],
+            new DimensionProcedure("Act", "dbo.usp_Insights_Dimension_Act", ScopeDeniedCode: ActErrorBase, ReconciliationCodes: [ActErrorBase + 1, ActErrorBase + 2, ActErrorBase + 3], DictionaryGapCodes: []),
             userId, customerId,
             new { UserID = userId, CustomerID = customerId, WindowStart = windowStart, WindowEnd = windowEnd, AsOf = asOf },
             null, cancellationToken);
@@ -163,10 +145,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default)
     {
         var result = await ExecuteAsync<UsersControlTotals, UsersRow>(
-            "Users", "dbo.usp_Insights_Dimension_Users",
-            scopeDeniedCode: UsersErrorBase,
-            reconciliationCodes: [UsersErrorBase + 1, UsersErrorBase + 2, UsersErrorBase + 3, UsersErrorBase + 4],
-            dictionaryGapCodes: [],
+            new DimensionProcedure("Users", "dbo.usp_Insights_Dimension_Users", ScopeDeniedCode: UsersErrorBase, ReconciliationCodes: [UsersErrorBase + 1, UsersErrorBase + 2, UsersErrorBase + 3, UsersErrorBase + 4], DictionaryGapCodes: []),
             userId, customerId,
             new { UserID = userId, CustomerID = customerId, WindowStart = windowStart, WindowEnd = windowEnd, AsOf = asOf },
             null, cancellationToken);
@@ -192,10 +171,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     public Task<DimensionResult<InternalControlTotals, InternalRow>> GetInternalAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
         ExecuteAsync<InternalControlTotals, InternalRow>(
-            "Internal", "dbo.usp_Insights_Dimension_InternalOnly",
-            scopeDeniedCode: InternalErrorBase,
-            reconciliationCodes: [InternalErrorBase + 1, InternalErrorBase + 2],
-            dictionaryGapCodes: [],
+            new DimensionProcedure("Internal", "dbo.usp_Insights_Dimension_InternalOnly", ScopeDeniedCode: InternalErrorBase, ReconciliationCodes: [InternalErrorBase + 1, InternalErrorBase + 2], DictionaryGapCodes: []),
             userId, customerId,
             new { UserID = userId, CustomerID = customerId, WindowStart = windowStart, WindowEnd = windowEnd, AsOf = asOf },
             null, cancellationToken);
@@ -208,10 +184,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     public Task<DimensionResult<EventControlTotals, EventRow>> GetEventAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, int dormancyMonths = 12, CancellationToken cancellationToken = default) =>
         ExecuteAsync<EventControlTotals, EventRow>(
-            "Event", "dbo.usp_Insights_Dimension_Event",
-            scopeDeniedCode: EventErrorBase,
-            reconciliationCodes: [EventErrorBase + 1, EventErrorBase + 2],
-            dictionaryGapCodes: [],
+            new DimensionProcedure("Event", "dbo.usp_Insights_Dimension_Event", ScopeDeniedCode: EventErrorBase, ReconciliationCodes: [EventErrorBase + 1, EventErrorBase + 2], DictionaryGapCodes: []),
             userId, customerId,
             new { UserID = userId, CustomerID = customerId, WindowStart = windowStart, WindowEnd = windowEnd, AsOf = asOf, DormancyMonths = dormancyMonths },
             null, cancellationToken);
@@ -227,10 +200,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
         int userId, int customerId, DateTime? windowStart = null, DateTime? windowEnd = null, DateTime? asOf = null,
         CancellationToken cancellationToken = default) =>
         ExecuteAsync<LicenceControlTotals, LicenceRow>(
-            "Licence", "dbo.usp_Insights_Dimension_Licence",
-            scopeDeniedCode: LicenceErrorBase,
-            reconciliationCodes: [LicenceErrorBase + 1, LicenceErrorBase + 2, LicenceErrorBase + 3, LicenceErrorBase + 4],
-            dictionaryGapCodes: [LicenceErrorBase + 5, LicenceErrorBase + 6, LicenceErrorBase + 7],
+            new DimensionProcedure("Licence", "dbo.usp_Insights_Dimension_Licence", ScopeDeniedCode: LicenceErrorBase, ReconciliationCodes: [LicenceErrorBase + 1, LicenceErrorBase + 2, LicenceErrorBase + 3, LicenceErrorBase + 4], DictionaryGapCodes: [LicenceErrorBase + 5, LicenceErrorBase + 6, LicenceErrorBase + 7]),
             userId, customerId, new { UserID = userId, CustomerID = customerId, AsOf = asOf, WindowStart = windowStart, WindowEnd = windowEnd }, null, cancellationToken);
 
     /*  [FIX] sql/22-25 all share ONE 51170-51179 block instead of one block each (see sql/22's
@@ -244,20 +214,14 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     public Task<DimensionResult<BacklogAgingControlTotals, BacklogAgingRow>> GetBacklogAgingAsync(
         int userId, int customerId, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
         ExecuteAsync<BacklogAgingControlTotals, BacklogAgingRow>(
-            "BacklogAging", "dbo.usp_Insights_Dimension_BacklogAging",
-            scopeDeniedCode: 51170,
-            reconciliationCodes: [51171],
-            dictionaryGapCodes: [],
+            new DimensionProcedure("BacklogAging", "dbo.usp_Insights_Dimension_BacklogAging", ScopeDeniedCode: 51170, ReconciliationCodes: [51171], DictionaryGapCodes: []),
             userId, customerId, new { UserID = userId, CustomerID = customerId, AsOf = asOf }, null, cancellationToken);
 
     public async Task<DimensionResult<TimelinessFYControlTotals, TimelinessFYRow>> GetTimelinessFYAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default)
     {
         var result = await ExecuteAsync<TimelinessFYControlTotals, TimelinessFYRow>(
-            "TimelinessFY", "dbo.usp_Insights_Dimension_TimelinessFY",
-            scopeDeniedCode: 51172,
-            reconciliationCodes: [51177],
-            dictionaryGapCodes: [],
+            new DimensionProcedure("TimelinessFY", "dbo.usp_Insights_Dimension_TimelinessFY", ScopeDeniedCode: 51172, ReconciliationCodes: [51177], DictionaryGapCodes: []),
             userId, customerId,
             new { UserID = userId, CustomerID = customerId, WindowStart = windowStart, WindowEnd = windowEnd, AsOf = asOf },
             null, cancellationToken);
@@ -268,10 +232,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
         int userId, int customerId, DateTime? asOf = null, CancellationToken cancellationToken = default)
     {
         var result = await ExecuteAsync<ForwardPipelineControlTotals, ForwardPipelineRow>(
-            "ForwardPipeline", "dbo.usp_Insights_Dimension_ForwardPipeline",
-            scopeDeniedCode: 51173,
-            reconciliationCodes: [51174],
-            dictionaryGapCodes: [],
+            new DimensionProcedure("ForwardPipeline", "dbo.usp_Insights_Dimension_ForwardPipeline", ScopeDeniedCode: 51173, ReconciliationCodes: [51174], DictionaryGapCodes: []),
             userId, customerId, new { UserID = userId, CustomerID = customerId, AsOf = asOf }, null, cancellationToken);
         return ReaderDateLabels.WithDueDates(result);
     }
@@ -279,10 +240,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     public Task<DimensionResult<EvidenceIntegrityControlTotals, EvidenceIntegrityRow>> GetEvidenceIntegrityAsync(
         int userId, int customerId, DateTime windowStart, DateTime windowEnd, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
         ExecuteAsync<EvidenceIntegrityControlTotals, EvidenceIntegrityRow>(
-            "EvidenceIntegrity", "dbo.usp_Insights_Dimension_EvidenceIntegrity",
-            scopeDeniedCode: 51175,
-            reconciliationCodes: [51176, 51178],
-            dictionaryGapCodes: [],
+            new DimensionProcedure("EvidenceIntegrity", "dbo.usp_Insights_Dimension_EvidenceIntegrity", ScopeDeniedCode: 51175, ReconciliationCodes: [51176, 51178], DictionaryGapCodes: []),
             userId, customerId,
             new { UserID = userId, CustomerID = customerId, WindowStart = windowStart, WindowEnd = windowEnd, AsOf = asOf },
             null, cancellationToken);
@@ -294,10 +252,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     public Task<DimensionResult<ForwardRiskControlTotals, ForwardRiskRow>> GetForwardRiskAsync(
         int userId, int customerId, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
         ExecuteAsync<ForwardRiskControlTotals, ForwardRiskRow>(
-            "ForwardRisk", "dbo.usp_Insights_Dimension_ForwardRisk",
-            scopeDeniedCode: 51190,
-            reconciliationCodes: [51191],
-            dictionaryGapCodes: [],
+            new DimensionProcedure("ForwardRisk", "dbo.usp_Insights_Dimension_ForwardRisk", ScopeDeniedCode: 51190, ReconciliationCodes: [51191], DictionaryGapCodes: []),
             userId, customerId, new { UserID = userId, CustomerID = customerId, AsOf = asOf }, null, cancellationToken);
 
     /*  sql/27 owns block 51200-51209: 51200 SCOPE DENIED, 51201/51202 RECONCILIATION FAILED
@@ -308,10 +263,7 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     public Task<DimensionResult<CoverageGapsControlTotals, CoverageGapsRow>> GetCoverageGapsAsync(
         int userId, int customerId, DateTime? asOf = null, CancellationToken cancellationToken = default) =>
         ExecuteAsync<CoverageGapsControlTotals, CoverageGapsRow>(
-            "CoverageGaps", "dbo.usp_Insights_Dimension_CoverageGaps",
-            scopeDeniedCode: CoverageGapsErrorBase,
-            reconciliationCodes: [CoverageGapsErrorBase + 1, CoverageGapsErrorBase + 2],
-            dictionaryGapCodes: [],
+            new DimensionProcedure("CoverageGaps", "dbo.usp_Insights_Dimension_CoverageGaps", ScopeDeniedCode: CoverageGapsErrorBase, ReconciliationCodes: [CoverageGapsErrorBase + 1, CoverageGapsErrorBase + 2], DictionaryGapCodes: []),
             userId, customerId, new { UserID = userId, CustomerID = customerId, AsOf = asOf }, null, cancellationToken);
 
     /// <summary>
@@ -323,34 +275,15 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
     /// partial result set to lose here (unlike usp_Insights_GoldenInvariants, which selects
     /// first and then throws - see SqlGoldenRegressionRepository).
     /// </summary>
-    private Task<DimensionResult<TControlTotals, TRow>> ExecuteAsync<TControlTotals, TRow>(
-        string dimension,
-        string procedureName,
-        int errorBase,
-        int userId,
-        int customerId,
-        object parameters,
-        Func<SqlMapper.GridReader, Task<TControlTotals>>? controlTotalsReader,
-        CancellationToken cancellationToken) =>
-        ExecuteAsync<TControlTotals, TRow>(
-            dimension, procedureName,
-            scopeDeniedCode: errorBase,
-            reconciliationCodes: [errorBase + 1],
-            dictionaryGapCodes: [errorBase + 2],
-            userId, customerId, parameters, controlTotalsReader, cancellationToken);
-
     private async Task<DimensionResult<TControlTotals, TRow>> ExecuteAsync<TControlTotals, TRow>(
-        string dimension,
-        string procedureName,
-        int scopeDeniedCode,
-        IReadOnlyCollection<int> reconciliationCodes,
-        IReadOnlyCollection<int> dictionaryGapCodes,
+        DimensionProcedure procedure,
         int userId,
         int customerId,
         object parameters,
         Func<SqlMapper.GridReader, Task<TControlTotals>>? controlTotalsReader,
         CancellationToken cancellationToken)
     {
+        var (dimension, procedureName, scopeDeniedCode, reconciliationCodes, dictionaryGapCodes) = procedure;
         // [FIX - found live] "Ambiguous column name 'VsPeerStateNormPP'" from
         // usp_Insights_Dimension_Location is genuinely intermittent, not data- or tenant-dependent -
         // confirmed by calling the identical procedure with identical parameters repeatedly:
@@ -574,6 +507,16 @@ public sealed class SqlDimensionRepository(string connectionString) : IDimension
         public decimal LargestApexSharePct { get; init; }
         public string ComparisonGrain { get; init; } = string.Empty;
         public string GrainReason { get; init; } = string.Empty;
+    }
+
+    /// <summary>One dimension procedure and the SQL error numbers that mean something for it.</summary>
+    private sealed record DimensionProcedure(
+        string Dimension, string ProcedureName, int ScopeDeniedCode,
+        IReadOnlyCollection<int> ReconciliationCodes, IReadOnlyCollection<int> DictionaryGapCodes)
+    {
+        /// <summary>The usual error block: base = scope denied, +1 = reconciliation, +2 = dictionary gap.</summary>
+        public static DimensionProcedure For(string dimension, string procedureName, int errorBase) =>
+            new(dimension, procedureName, errorBase, [errorBase + 1], [errorBase + 2]);
     }
 }
 

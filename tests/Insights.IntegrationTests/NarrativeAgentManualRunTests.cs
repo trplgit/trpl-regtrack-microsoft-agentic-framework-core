@@ -43,8 +43,8 @@ public sealed class NarrativeAgentManualRunTests(ITestOutputHelper output)
         output.WriteLine($"Composed hero: {plan.Hero.Block}");
 
         var narrativeInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "03_narrative.md"));
-        var narrativeAgent = new MafNarrativeAgent(MafAgentFactory.CreateJsonAgent(
-            endpoint, model, apiKey, "NarrativeAgent", "Writes prose from typed assertions only.", narrativeInstructions));
+        var narrativeAgent = new MafNarrativeAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
+            endpoint, model, apiKey, "NarrativeAgent", "Writes prose from typed assertions only.", narrativeInstructions)));
         var narrative = (await narrativeAgent.NarrateAsync(plan, assertions, findings)).Value;
 
         output.WriteLine("");

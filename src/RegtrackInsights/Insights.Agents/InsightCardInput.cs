@@ -155,8 +155,8 @@ public sealed class InsightCardInput
                 f.WindowScope,
                 Period = PeriodOf(f.WindowScope, f.Section, f.FactKey),
                 f.ImpactClass,
-                AsAtRequired = f.AsAtRequired ? true : (bool?)null,
-                IsHeadline = f.IsHeadline ? true : (bool?)null,
+                AsAtRequired = JsonFlag.OnlyWhenSet(f.AsAtRequired),
+                IsHeadline = JsonFlag.OnlyWhenSet(f.IsHeadline),
             }),
             Examples = guardrails.Examples.Select(e => new
             {
@@ -187,7 +187,7 @@ public sealed class InsightCardInput
                 n.Candidate.ProblemCount,
                 n.Candidate.PopulationCount,
                 n.Candidate.ResidualCount,
-                IsHeadline = n.Slot == 1 && candidateLeads ? true : (bool?)null,
+                IsHeadline = JsonFlag.OnlyWhenSet(n.Slot == 1 && candidateLeads),
             }),
         };
 

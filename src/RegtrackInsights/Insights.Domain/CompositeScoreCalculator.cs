@@ -161,8 +161,8 @@ public static class CompositeScoreCalculator
         decimal? top3SharePct = totalPerformer == 0 ? null :
             100m * rows.OrderByDescending(r => r.PerformerInstances).Take(3).Sum(r => r.PerformerInstances) / totalPerformer;
 
-        decimal? reviewerConcentrationPct = totalReviewer == 0 ? null :
-            100m * (rows.Count == 0 ? 0 : rows.Max(r => r.ReviewerInstances)) / totalReviewer;
+        var largestReviewerLoad = rows.Count == 0 ? 0 : rows.Max(r => r.ReviewerInstances);
+        decimal? reviewerConcentrationPct = totalReviewer == 0 ? null : 100m * largestReviewerLoad / totalReviewer;
 
         return (top3SharePct, reviewerConcentrationPct) switch
         {

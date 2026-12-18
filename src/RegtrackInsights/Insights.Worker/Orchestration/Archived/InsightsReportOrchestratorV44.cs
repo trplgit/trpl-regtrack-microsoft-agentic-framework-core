@@ -1,7 +1,6 @@
 using DurableTask.Core;
 using Insights.Domain;
 using Insights.Presentation;
-using Insights.Worker.Orchestration;
 using Insights.Worker.Orchestration.Activities;
 
 namespace Insights.Worker.Orchestration.Archived;
@@ -12,12 +11,12 @@ namespace Insights.Worker.Orchestration.Archived;
 /// (CLAUDE.md build order item 11). Deterministic body only - every LLM call, every DB read,
 /// every DateTime read lives in an activity (CLAUDE.md 6, spec 5).
 /// </summary>
-public sealed class InsightsReportOrchestratorV4_5 : TaskOrchestration<PersistOutput, InsightsReportOrchestrationInput>
+public sealed class InsightsReportOrchestratorV44 : TaskOrchestration<PersistOutput, InsightsReportOrchestrationInput>
 {
     public const string Name = "InsightsReportOrchestrator";
 
-    /* [FROZEN 2026-10-07] Superseded by 4.6 (InteractiveTileQaActivity + patch loop - see InsightsReportOrchestrator's own changelog). Retire via tools/DrainCheck once it reports zero in-flight "4.5" instances. */
-    public const string Version = "4.5";
+    // Frozen 2026-10-01 (superseded by version 4.5). Drain-check before deleting - see tools/DrainCheck.
+    public const string Version = "4.4";
 
     // KNOWN LIMITATION, not an oversight: input.Scope (entity-level sub-scoping) is used for
     // persistence's index row (ScopeDescriptor) but not threaded into the dimension queries
@@ -38,8 +37,8 @@ public sealed class InsightsReportOrchestratorV4_5 : TaskOrchestration<PersistOu
     {
         // [ADDED 2026-09-09] "Entity" special case, decided explicitly: the real Angular product
         // has no dedicated per-dimension branch for Entity at all (confirmed by reading
-        // detailed-insights.component.html/.ts directly - only 'User' and 'Department' get one;
-        // dimensions = ['Entity', 'User', 'Department', 'Location', 'Statutory', 'Internal'] but
+        // the detailed-insights component directly - of Entity, User, Department, Location,
+        // Statutory and Internal, only User and Department get one, and
         // Entity itself just falls through to the plain full holistic view). A
         // "dimension_selection" request naming Entity alone is therefore translated, right here,
         // into a plain "fixed_holistic" request before anything else reads ReportType or
@@ -65,15 +64,11 @@ public sealed class InsightsReportOrchestratorV4_5 : TaskOrchestration<PersistOu
         const int maxReflectionIterations = 2; // matches Agents:MaxReflectionIterations' documented default.
 
         // Item 17's per-run token budget (design doc Sec.12.3): "a single report exceeding its
-        // expected envelope aborts to the gate-refusal path rather than running away."
-        // [CHANGED 2026-10-02] Was a hardcoded 250,000 that ignored Budget:PerRunTokenCeiling
-        // entirely - raising it in deployed appsettings had no effect (found live: tenant 1008
-        // Users runs refused at 337,647 tokens on the 2nd render attempt). Now set from
-        // CheckTenantTokenBudgetActivity's OUTPUT below (it reads the config; the orchestrator body
-        // cannot, CLAUDE.md 6). The default only applies to runs recorded before that output field
-        // existed, which replay with the value they started with.
-        const long legacyPerRunTokenCeiling = 250_000;
-        var perRunTokenCeiling = legacyPerRunTokenCeiling;
+        // expected envelope aborts to the gate-refusal path rather than running away." A HARDCODED
+        // constant, not read from IConfiguration - the orchestrator body must stay deterministic
+        // across replay (CLAUDE.md 6), same treatment maxReflectionIterations above already gets.
+        // Matches Budget:PerRunTokenCeiling's documented default.
+        const long perRunTokenCeiling = 250_000;
         var runTotalTokens = 0L;
 
         void ChargeAndCheck(long tokens)
@@ -91,9 +86,8 @@ public sealed class InsightsReportOrchestratorV4_5 : TaskOrchestration<PersistOu
         // precedent) - a tenant already over its monthly ceiling costs nothing further, not even a
         // scope lookup, and (since nothing has been charged yet at this point) there is nothing
         // for RecordTenantTokenUsageActivity to record on this path either.
-        var budgetCheck = await context.ScheduleTask<CheckTenantTokenBudgetOutput>(typeof(CheckTenantTokenBudgetActivity).Name, "1.0",
+        await context.ScheduleTask<CheckTenantTokenBudgetOutput>(typeof(CheckTenantTokenBudgetActivity).Name, "1.0",
             new CheckTenantTokenBudgetInput(input.TenantId, context.CurrentUtcDateTime));
-        perRunTokenCeiling = budgetCheck.PerRunTokenCeiling ?? legacyPerRunTokenCeiling;
 
         try
         {
@@ -245,9 +239,14 @@ public sealed class InsightsReportOrchestratorV4_5 : TaskOrchestration<PersistOu
             // every other ReportType - same narrow-scope-on-purpose pattern as numberFormulaFigures
             // immediately above (Licence only). Trailing-optional fields on InjectNumberFormulaInput,
             // same already-scheduled node 8i - no new orchestrator node, no version bump needed.
-            // [FIX 2026-10-01, found live against a real render] Real component scores are
-            // fractional (e.g. 94.7) - an (int) cast here silently truncated them before this was
-            // ever actually rendered against real data.
+            // [TYPE-ONLY FIX, 2026-10-01, justified exception to "never edit a frozen file"] This
+            // field was added the SAME DAY as the freeze below, never separately shipped/deployed,
+            // so there is no real in-flight instance whose replay history this could disturb -
+            // EntityScoreFormulaInjector.ScoreComponent.Score changed int -> decimal (a real
+            // precision bug: real component scores are fractional, e.g. "94.7", and (int) truncated
+            // them) in the SAME pass that discovered it. Kept in sync here purely so this file
+            // still COMPILES against the shared class - not a behavior change to anything that was
+            // ever live.
             decimal? entityCompositeScore = null;
             IReadOnlyList<EntityScoreFormulaInjector.ScoreComponent> entityScoreComponents = [];
             if (input.ReportType == FixedHolisticComposition.ReportType)
@@ -347,10 +346,9 @@ public sealed class InsightsReportOrchestratorV4_5 : TaskOrchestration<PersistOu
             // comment] Pure deserialization of already-fetched activity output, no I/O/clock/
             // randomness - safe directly in the orchestrator body, same as PartialDimensionPlaceholder
             // above. Null when Location degraded (dimensions.DimensionResults has no "Location" key).
-            var locationResult = dimensions.DimensionResults.TryGetValue("Location", out var locationJson)
-                ? System.Text.Json.JsonSerializer.Deserialize<DimensionResult<LocationControlTotals, LocationRow>>(locationJson)
+            var locationRows = dimensions.DimensionResults.TryGetValue("Location", out var locationJson)
+                ? System.Text.Json.JsonSerializer.Deserialize<DimensionResult<LocationControlTotals, LocationRow>>(locationJson)?.Rows
                 : null;
-            var locationRows = locationResult?.Rows;
 
             // [ADDED 2026-09-09] Same deliberate, scoped exception as locationRows immediately
             // above - feeds InjectBacklogAgeBarActivity (node 8e below). Null when BacklogAging
@@ -375,119 +373,6 @@ public sealed class InsightsReportOrchestratorV4_5 : TaskOrchestration<PersistOu
             var forwardPipelineResult = dimensions.DimensionResults.TryGetValue("ForwardPipeline", out var forwardPipelineJson)
                 ? System.Text.Json.JsonSerializer.Deserialize<DimensionResult<ForwardPipelineControlTotals, ForwardPipelineRow>>(forwardPipelineJson)
                 : null;
-
-            // [ADDED 2026-10-01] Same deliberate, scoped extraction as the dimensions above - feeds
-            // EntityTilePercentageInjector (node 8i) with the real fraction behind every known
-            // headline tile/card percentage. fixed_holistic is the only ReportType these are ever
-            // fetched for today, same reasoning as locationRows/backlogAgingResult above.
-            var licenceResult = dimensions.DimensionResults.TryGetValue("Licence", out var licenceJson)
-                ? System.Text.Json.JsonSerializer.Deserialize<DimensionResult<LicenceControlTotals, LicenceRow>>(licenceJson)
-                : null;
-            var riskResult = dimensions.DimensionResults.TryGetValue("Risk", out var riskJson)
-                ? System.Text.Json.JsonSerializer.Deserialize<DimensionResult<RiskControlTotals, RiskRow>>(riskJson)
-                : null;
-            var timelinessFYResult = dimensions.DimensionResults.TryGetValue("TimelinessFY", out var timelinessFYJson)
-                ? System.Text.Json.JsonSerializer.Deserialize<DimensionResult<TimelinessFYControlTotals, TimelinessFYRow>>(timelinessFYJson)
-                : null;
-            var evidenceIntegrityResult = dimensions.DimensionResults.TryGetValue("EvidenceIntegrity", out var evidenceIntegrityJson)
-                ? System.Text.Json.JsonSerializer.Deserialize<DimensionResult<EvidenceIntegrityControlTotals, EvidenceIntegrityRow>>(evidenceIntegrityJson)
-                : null;
-
-            // [ADDED 2026-10-01] Real user ask: every tile/card headline percentage gets a real
-            // fraction formula, not just the Hero score (EntityScoreFormulaInjector above).
-            // Tab1 Snapshot: keyed by the tile's own label text (a fixed catalog, confirmed stable
-            // across two real renders). Tab2/Tab4: positional WITHIN their own named pane, never by
-            // label text - see EntityTilePercentageInjector.InjectPositional's own doc comment for
-            // why ("Critical overdue" became "Overdue rate", "Liability overlap" became "Personal-
-            // liability overlap", "Previous comparable period" became "Comparator period", all
-            // between two real renders of the exact same report).
-            var entityTileFigures = new Dictionary<string, EntityTilePercentageInjector.FractionFigure>();
-            IReadOnlyList<EntityTilePercentageInjector.FractionFigure?> entityPane2KpiPairFigures = [];
-            IReadOnlyList<EntityTilePercentageInjector.FractionFigure?> entityPane4FybarFigures = [];
-            IReadOnlyList<EntityTilePercentageInjector.FractionFigure?> entityPane4StackLegendFigures = [];
-            if (input.ReportType == FixedHolisticComposition.ReportType)
-            {
-                if (licenceResult is not null)
-                {
-                    entityTileFigures["Licence · Expired"] = new(
-                        "Licence Expired percentage", licenceResult.ControlTotals.TenantExpiredLicences, licenceResult.ControlTotals.ScopedLicences,
-                        "Expired licences", "Licences counted");
-                }
-                if (locationResult is not null)
-                {
-                    entityTileFigures["Backlog · overdue"] = new(
-                        "Tenant-wide overdue percentage", locationResult.ControlTotals.OverdueInstances, locationResult.ControlTotals.ScopedInstances,
-                        "Overdue obligations", "Obligations counted");
-                }
-                TimelinessFYRow? currentFyRow = null;
-                if (timelinessFYResult is not null)
-                {
-                    currentFyRow = timelinessFYResult.Rows.FirstOrDefault(r => r.FyBucket == "current_fy");
-                    if (currentFyRow is not null)
-                    {
-                        entityTileFigures["Timeliness · on-time closure"] = new(
-                            "Current-period on-time percentage", currentFyRow.OnTimeEvents, currentFyRow.CompletedEvents,
-                            "Completed on time", "Completed events");
-                    }
-                }
-                EvidenceIntegrityRow? hasTrailRow = null;
-                if (evidenceIntegrityResult is not null)
-                {
-                    hasTrailRow = evidenceIntegrityResult.Rows.FirstOrDefault(r => r.TrailBucket == "has_trail");
-                    if (hasTrailRow is not null)
-                    {
-                        entityTileFigures["Evidence · review trail"] = new(
-                            "Review-trail percentage", hasTrailRow.ScheduleCount, evidenceIntegrityResult.ControlTotals.DistinctClosedSchedules,
-                            "Closed schedules with a review trail", "Closed schedules");
-                    }
-                }
-
-                // Tab2 (di-pane-2): Risk card's two pairs, in the FIXED order the render prompt
-                // writes them (overdue-rate pair first, liability-overlap pair second) - positional
-                // because the pair's own label wording is free prose, not a fixed catalog.
-                if (riskResult is not null)
-                {
-                    var criticalRow = riskResult.Rows.FirstOrDefault(r => r.RiskLabel is not null && r.RiskLabel.StartsWith("Critical", StringComparison.OrdinalIgnoreCase));
-                    if (criticalRow is not null)
-                    {
-                        entityPane2KpiPairFigures =
-                        [
-                            new("Critical overdue percentage", criticalRow.Overdue, criticalRow.Instances,
-                                "Critical overdue obligations", "Critical obligations"),
-                            new("Imprisonment-on-Critical percentage", criticalRow.ImprisonmentInstances, riskResult.ControlTotals.ImprisonmentInstances,
-                                "Critical obligations carrying imprisonment exposure", "Obligations carrying imprisonment exposure (tenant-wide)"),
-                        ];
-                    }
-                }
-
-                // Tab4 (di-pane-4): Timeliness card's two fybars (current period, then previous),
-                // and the Evidence card's stacklegend (with-trail, then without-trail) - both
-                // positional for the same reason as Tab2 above.
-                if (currentFyRow is not null && timelinessFYResult is not null)
-                {
-                    var previousFyRow = timelinessFYResult.Rows.FirstOrDefault(r => r.FyBucket == "previous_fy");
-                    entityPane4FybarFigures =
-                    [
-                        new("Current-period on-time percentage", currentFyRow.OnTimeEvents, currentFyRow.CompletedEvents,
-                            "Completed on time", "Completed events"),
-                        previousFyRow is null ? null : new(
-                            "Previous-period on-time percentage", previousFyRow.OnTimeEvents, previousFyRow.CompletedEvents,
-                            "Completed on time", "Completed events"),
-                    ];
-                }
-                if (hasTrailRow is not null && evidenceIntegrityResult is not null)
-                {
-                    var noTrailRow = evidenceIntegrityResult.Rows.FirstOrDefault(r => r.TrailBucket == "single_row_only");
-                    entityPane4StackLegendFigures =
-                    [
-                        new("Review-trail percentage", hasTrailRow.ScheduleCount, evidenceIntegrityResult.ControlTotals.DistinctClosedSchedules,
-                            "Closed schedules with a review trail", "Closed schedules"),
-                        noTrailRow is null ? null : new(
-                            "No-review-trail percentage", noTrailRow.ScheduleCount, evidenceIntegrityResult.ControlTotals.DistinctClosedSchedules,
-                            "Closed schedules without a review trail", "Closed schedules"),
-                    ];
-                }
-            }
 
             // [ADDED 2026-09-08] Only meaningful for DimensionSelectionComposition.ReportType - the
             // render agent's own payload only ever carried `assertions` (curated, top-5-capped
@@ -693,9 +578,7 @@ public sealed class InsightsReportOrchestratorV4_5 : TaskOrchestration<PersistOu
                 // when Figures is empty) - narrow trial scope on purpose.
                 var numberFormulaed = await context.ScheduleTask<InjectNumberFormulaOutput>(
                     typeof(InjectNumberFormulaActivity).Name, "1.0",
-                    new InjectNumberFormulaInput(
-                        forwardStyled.Html, numberFormulaFigures, entityCompositeScore, entityScoreComponents, entityTileFigures,
-                        entityPane2KpiPairFigures, entityPane4FybarFigures, entityPane4StackLegendFigures));
+                    new InjectNumberFormulaInput(forwardStyled.Html, numberFormulaFigures, entityCompositeScore, entityScoreComponents));
 
                 // Structural invariant gate (CLAUDE.md Sec.11), not cosmetic QA - throws
                 // OrchestrationRefusedException on the actual persisted HTML if the score-component
@@ -705,7 +588,7 @@ public sealed class InsightsReportOrchestratorV4_5 : TaskOrchestration<PersistOu
                 // get logged for later.
                 //
                 // [BUG FOUND LIVE, 2026-09-07] The catch below used to filter on
-                // `catch (OrchestrationRefusedException ex) when (ex.ReasonCode == "...")` - that
+                // the refusal exception's own ReasonCode - that
                 // NEVER matched. DurableTask.Core's plain `ScheduleTask<T>` (unlike ScheduleWithRetry,
                 // whose own `Handle` callback DOES receive the original exception) rethrows activity
                 // failures as `TaskFailedException` once replayed from persisted history - which
@@ -808,17 +691,7 @@ public sealed class InsightsReportOrchestratorV4_5 : TaskOrchestration<PersistOu
                             typeof(VisionQaActivity).Name, "1.0", new VisionQaInput(structureChecked.Html));
                         ChargeAndCheck(visionResult.TotalTokens);
 
-                        // [CHANGED 2026-10-02] `&& renderAttempt < maxRenderAttempts` - same rule the
-                        // layout gate above already follows: a visual defect is cosmetic, so on the
-                        // LAST attempt the report ships (the defect is still logged by
-                        // VisionQaActivity) instead of refusing a report whose numbers all passed
-                        // the untraceable-number gate. Found live: two prod Location runs (tenants
-                        // 1008 and 1300) with zero untraced numbers were refused only because the
-                        // vision model read a deliberately sideways-scrolling table as "cut off".
-                        // The number gate above still refuses on every attempt, the last included.
-                        // Read from the activity OUTPUT, so replay takes the same path; a run that
-                        // already refused here has terminated and is never replayed.
-                        if (visionResult.HasVisualDefect && renderAttempt < maxRenderAttempts)
+                        if (visionResult.HasVisualDefect)
                         {
                             // Set from the ACTIVITY OUTPUT above, not from the exception thrown below -
                             // see this loop's own doc comment on why that matters for replay safety.
@@ -856,23 +729,13 @@ public sealed class InsightsReportOrchestratorV4_5 : TaskOrchestration<PersistOu
             var persistResult = await context.ScheduleTask<PersistOutput>(typeof(PersistActivity).Name, "1.0",
                 new PersistInput(finalStructureChecked.Html, input.TenantId, input.ReportType, input.Period, input.Scope.ToDescriptor(), input.UserId, input.RequestedDimensions));
 
-            // [ADDED 2026-09-26] Node 12b - the freehand single-dimension path (the only shape with
-            // a real CompositionPlan + Assertions/Findings for one dimension). Fails soft, always
-            // (see BuildReasoningTraceActivity's own doc comment) - never allowed to affect what
-            // this method returns. LIVE on a normally-configured host (real
+            // [ADDED 2026-09-26] Node 12b - only for the freehand single-dimension path (the only
+            // shape with a real CompositionPlan + Assertions/Findings for one dimension). Fails
+            // soft, always (see BuildReasoningTraceActivity's own doc comment) - never allowed to
+            // affect what this method returns. LIVE on a normally-configured host (real
             // IReasoningExplainerAgent/IReasoningTraceStore - see this class's own Version history
             // comment above), not merely wired-but-inert.
-            //
-            // [WIDENED 2026-10-01, version bump 4.4 -> 4.5] Also fires for fixed_holistic (Entity) -
-            // that report has no single CompositionPlan/Assertions-for-one-dimension shape (it spans
-            // up to 15 real dimensions), so it is given `dimensions.DimensionResults` wholesale
-            // (AllDimensionDataJson) instead of one dimension's rows/control-totals; DimensionName
-            // is "Entity" (matches ReportTypeRouter's own redirect naming), and the required
-            // DimensionRowsJson parameter gets a harmless "[]" placeholder - see
-            // ReasoningExplainerAgent's own doc comment on why AllDimensionDataJson, when present,
-            // replaces it in the payload the explainer agent actually receives.
-            var isEntityFixedHolistic = input.ReportType == FixedHolisticComposition.ReportType;
-            if ((freehandDimensionName is not null || isEntityFixedHolistic) && Guid.TryParse(persistResult.ReportId, out var reportGuid))
+            if (freehandDimensionName is not null && Guid.TryParse(persistResult.ReportId, out var reportGuid))
             {
                 // [FIX 2026-09-27] The explainer's tokens were billed but never counted in the tenant's
                 // recorded usage. Added straight to the total, NOT via ChargeAndCheck: the report is
@@ -881,16 +744,15 @@ public sealed class InsightsReportOrchestratorV4_5 : TaskOrchestration<PersistOu
                 var trace = await context.ScheduleTask<BuildReasoningTraceOutput>(typeof(BuildReasoningTraceActivity).Name, "1.0",
                     new BuildReasoningTraceInput(
                         reportGuid, input.TenantId, input.ReportType, persistResult.GeneratedAtUtc,
-                        freehandDimensionName ?? "Entity", plan, dimensions.Assertions, dimensions.Findings,
-                        freehandRowsJson ?? "[]", freehandControlTotalsJson, freehandDataQualityJson,
+                        freehandDimensionName, plan, dimensions.Assertions, dimensions.Findings,
+                        freehandRowsJson!, freehandControlTotalsJson, freehandDataQualityJson,
                         // [ADDED 2026-09-27] Same ScheduleTask call, same position - one extra
                         // trailing optional input field, so an in-flight 4.3 run replays unchanged.
                         // Deliberately NO version bump: a bump strands every in-flight run on
                         // deploy (seen live 2026-09-27, a Users run stuck on v4.1), and a
                         // payload-only change never needed one.
                         ReportHtml: finalStructureChecked.Html,
-                        UserId: input.UserId, WindowStart: input.WindowStart, WindowEnd: input.WindowEnd,
-                        AllDimensionDataJson: isEntityFixedHolistic ? dimensions.DimensionResults : null));
+                        UserId: input.UserId, WindowStart: input.WindowStart, WindowEnd: input.WindowEnd));
                 runTotalTokens += trace?.TotalTokens ?? 0;
             }
 

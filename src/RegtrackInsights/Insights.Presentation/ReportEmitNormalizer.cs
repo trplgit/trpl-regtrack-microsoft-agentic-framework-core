@@ -71,9 +71,8 @@ public static partial class ReportEmitNormalizer
     /// <summary>Rule 3 - no <script src="...">.</summary>
     private static void CheckNoExternalScripts(string html, List<string> violations)
     {
-        foreach (Match m in ScriptTagToken().Matches(html))
-            if (ScriptSrcAttributeToken().IsMatch(m.Value))
-                violations.Add($"contains an external <script src=...> tag - all JS must be inline: {Truncate(m.Value)}");
+        foreach (var m in ScriptTagToken().Matches(html).Where(x => ScriptSrcAttributeToken().IsMatch(x.Value)))
+            violations.Add($"contains an external <script src=...> tag - all JS must be inline: {Truncate(m.Value)}");
     }
 
     /// <summary>
@@ -97,9 +96,8 @@ public static partial class ReportEmitNormalizer
                 violations.Add($"external reference in {m.Groups["attr"].Value}=\"{Truncate(url)}\" - must be self-origin or a data: URI");
         }
 
-        foreach (Match m in CssUrlToken().Matches(html))
-            if (IsExternalReference(m.Groups["url"].Value))
-                violations.Add($"external reference in url({Truncate(m.Groups["url"].Value)}) - must be self-origin or a data: URI");
+        foreach (var m in CssUrlToken().Matches(html).Where(x => IsExternalReference(x.Groups["url"].Value)))
+            violations.Add($"external reference in url({Truncate(m.Groups["url"].Value)}) - must be self-origin or a data: URI");
 
         if (PreconnectOrPrefetchToken().IsMatch(html))
             violations.Add("contains a preconnect/prefetch <link> - zero external references allowed, including hints");

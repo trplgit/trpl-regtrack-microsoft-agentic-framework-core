@@ -113,9 +113,9 @@ public sealed class PaidKeepWarmScheduler(
                         time, so a keep-warm refresh correctly refuses if the person who asked for
                         this report has since lost access, exactly as any other trigger path would. */
                     var scopeRequest = InsightsScopeRequest.Parse(candidate.ScopeDescriptor);
-                    var runId = await enqueuer.EnqueueAsync(
+                    var runId = await enqueuer.EnqueueAsync(new EnqueueRunRequest(
                         candidate.CustomerId, candidate.ReportType, scopeRequest, candidate.Period,
-                        candidate.GeneratedByUserId, cancellationToken, priority: LlmCallPriority.Batch);
+                        candidate.GeneratedByUserId, Priority: LlmCallPriority.Batch), cancellationToken);
 
                     logger.LogInformation(
                         "Tenant {CustomerId}: keep-warm refresh enqueued as {RunId} for {ScopeDescriptor}/{ReportType}/{Period}.",

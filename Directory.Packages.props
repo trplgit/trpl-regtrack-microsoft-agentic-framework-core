@@ -8,6 +8,9 @@
   -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- [2026-12-18] CodeAnt SCA: lets the "Security pins" group below raise vulnerable TRANSITIVE
+         packages. Only packages listed in a PackageVersion are affected. -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup Label="Data access - versions matched to the RegTrack API">
     <PackageVersion Include="Dapper" Version="2.1.66" />
@@ -52,10 +55,20 @@
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
   </ItemGroup>
   <ItemGroup Label="Presentation">
-    <PackageVersion Include="HtmlSanitizer" Version="9.0.892" />
-    <!-- [ADDED 2026-10-09] Pinned to the exact version HtmlSanitizer 9.0.892 already pulls in transitively -
-         used directly by TileCards / PatchIntegrityGate / ScopedPatchSplicer. Do NOT move to 1.x independently. -->
-    <PackageVersion Include="AngleSharp" Version="0.17.1" />
+    <!-- [2026-12-18] CodeAnt SCA: 9.0.892 -> 11.0.90. HtmlSanitizer 9.x pins AngleSharp to exactly
+         [0.17.1] (mXSS advisory); 11.x is the first line on AngleSharp 1.x. -->
+    <PackageVersion Include="HtmlSanitizer" Version="11.0.90" />
+    <!-- [ADDED 2026-10-09] Pinned to the exact version HtmlSanitizer already pulls in transitively -
+         used directly by TileCards / PatchIntegrityGate / ScopedPatchSplicer. Move it ONLY together
+         with HtmlSanitizer. [2026-12-18] 0.17.1 -> 1.11.1 with HtmlSanitizer 11.0.90. -->
+    <PackageVersion Include="AngleSharp" Version="1.11.1" />
+  </ItemGroup>
+  <ItemGroup Label="Security pins - CodeAnt SCA 2026-12-18 (transitive packages raised to the patched version)">
+    <PackageVersion Include="System.Text.Json" Version="10.0.16" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
+    <PackageVersion Include="System.Text.RegularExpressions" Version="4.3.1" />
+    <PackageVersion Include="System.Net.Http" Version="4.3.4" />
+    <PackageVersion Include="Microsoft.Rest.ClientRuntime" Version="2.3.24" />
   </ItemGroup>
   <ItemGroup Label="Host">
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="8.0.1" />

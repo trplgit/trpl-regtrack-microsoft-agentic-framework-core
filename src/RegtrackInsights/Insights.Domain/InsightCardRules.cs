@@ -87,6 +87,10 @@ public static class InsightCardRules
         return "obligations";
     }
 
+    /// <summary>The fact's unit, with the subject in hand so a pattern fact counts members rather than obligations.</summary>
+    public static string UnitForFact(string factKey, MonthlyDigestSlot slot) =>
+        IsPatternFact(factKey) ? UnitForPattern(factKey, slot) : UnitForFact(factKey);
+
     /// <summary>A pattern fact (sql/36-41 <c>pat_*</c>/<c>pattern_*</c>) counts MEMBERS, not obligations.</summary>
     public static bool IsPatternFact(string factKey) =>
         factKey.StartsWith("pat_", StringComparison.Ordinal) || factKey.StartsWith("pattern_", StringComparison.Ordinal);
@@ -123,10 +127,6 @@ public static class InsightCardRules
         MonthlyDigestSlot.Licence => "licences",
         _ => throw new ArgumentOutOfRangeException(nameof(slot), slot, null),
     };
-
-    /// <summary>The fact's unit, with the subject in hand so a pattern fact counts members rather than obligations.</summary>
-    public static string UnitForFact(string factKey, MonthlyDigestSlot slot) =>
-        IsPatternFact(factKey) ? UnitForPattern(factKey, slot) : UnitForFact(factKey);
 
     public static string UnitForDetector(string detector) => detector switch
     {

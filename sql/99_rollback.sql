@@ -192,13 +192,13 @@ GO
 /*-- 5. Verify nothing remains ----------------------------------------------*/
 DECLARE @remaining INT = (
     SELECT COUNT(*) FROM sys.objects
-    WHERE (name LIKE '%Insights%' OR name LIKE 'tvfInsights%')
+    WHERE CHARINDEX('Insights', name) > 0
       AND type IN ('P','V','U','IF','FN','TF'));
 
 IF @remaining > 0
 BEGIN
     SELECT name, type_desc FROM sys.objects
-    WHERE (name LIKE '%Insights%' OR name LIKE 'tvfInsights%')
+    WHERE CHARINDEX('Insights', name) > 0
       AND type IN ('P','V','U','IF','FN','TF');
     RAISERROR (N'ROLLBACK INCOMPLETE - objects listed above still exist. Drop manually.', 16, 1);
 END

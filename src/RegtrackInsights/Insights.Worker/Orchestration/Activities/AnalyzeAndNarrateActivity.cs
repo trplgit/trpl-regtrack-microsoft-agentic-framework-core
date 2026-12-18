@@ -48,10 +48,10 @@ public sealed class AnalyzeAndNarrateActivity(IAnalystNarrativeAgent analystAgen
 
         using var _priority = LlmCallPriorityContext.Push(input.Priority);
         using var _session = LangfuseSessionContext.Push(input.ReqId ?? runId);
-        var result = await analystAgent.AnalyzeAndNarrateAsync(
+        var result = await analystAgent.AnalyzeAndNarrateAsync(new AnalystNarrativeRequest(
             input.Plan, input.Assertions, input.Findings, input.DimensionName, input.DimensionRowsJson,
             input.DimensionControlTotalsJson, revision, input.UserId, input.CustomerId, runId,
-            input.WindowStart, input.WindowEnd, CancellationToken.None);
+            input.WindowStart, input.WindowEnd), CancellationToken.None);
 
         // Same best-effort stance as NarrateActivity/ReflectOnNarrativeActivity's own recorder call.
         if (runId is not null)

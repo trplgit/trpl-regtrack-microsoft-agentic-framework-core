@@ -42,14 +42,15 @@ public static class EntityTilePercentageInjector
             return html;
 
         var nextId = 0;
-        var wrapped = false;
+        var before = html;
 
         // Tab1 Snapshot tiles: <div class="di-snaptile__label">{Label}</div> ... <div class="di-snaptile__num tnum">{value}%</div>
         // Label text here IS a fixed catalog (confirmed stable across two real renders) - exact
         // label matching is safe, unlike the positional-only tiles below.
-        html = SnaptilePattern.Replace(html, m => WrapIfKnown(m, 1, 2, figuresByLabel, ref nextId, ref wrapped));
+        html = SnaptilePattern.Replace(html, m => WrapIfKnown(m, 1, 2, figuresByLabel, ref nextId));
 
-        if (!wrapped)
+        // An unwrapped match returns m.Value unchanged, so an identical string means nothing was wrapped.
+        if (string.Equals(before, html, StringComparison.Ordinal))
             return html;
 
         var bodyClose = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
@@ -87,7 +88,6 @@ public static class EntityTilePercentageInjector
 
         var nextId = 0;
         var i = 0;
-        var wrapped = false;
         var replaced = regex.Replace(paneHtml, m =>
         {
             var figure = i < figuresInOrder.Count ? figuresInOrder[i] : null;
@@ -103,13 +103,13 @@ public static class EntityTilePercentageInjector
             // rendered report (Tab4's fybar-0 and stacklegend-0 both existed).
             var id = $"pf-tile-{paneId}-{pattern}-{nextId}";
             nextId++;
-            wrapped = true;
             var displayText = m.Groups[1].Value;
             var wrappedValue = BuildFractionPanel(id, displayText, figure);
             return m.Value.Replace($"{displayText}%", $"{wrappedValue}%");
         });
 
-        if (!wrapped)
+        // Same rule as Inject: an unwrapped match is returned unchanged.
+        if (string.Equals(replaced, paneHtml, StringComparison.Ordinal))
             return html;
 
         html = html[..paneStart] + replaced + html[paneEnd..];
@@ -145,7 +145,7 @@ public static class EntityTilePercentageInjector
 
     private static string WrapIfKnown(
         Match m, int labelGroup, int valueGroup, IReadOnlyDictionary<string, FractionFigure> figuresByLabel,
-        ref int nextId, ref bool wrapped)
+        ref int nextId)
     {
         // The captured label is raw HTML (e.g. "Licence &amp;middot; Expired") - decode before
         // lookup so callers can key figuresByLabel with the plain text a human would read.
@@ -156,7 +156,6 @@ public static class EntityTilePercentageInjector
         var id = $"pf-tile-{nextId}";
         nextId++;
         var displayText = m.Groups[valueGroup].Value;
-        wrapped = true;
         var wrappedValue = BuildFractionPanel(id, displayText, figure);
         return m.Value.Replace($"{displayText}%", $"{wrappedValue}%");
     }

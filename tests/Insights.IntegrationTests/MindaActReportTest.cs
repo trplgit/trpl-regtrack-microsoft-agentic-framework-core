@@ -58,16 +58,16 @@ public sealed class MindaActReportTest(ITestOutputHelper output)
         output.WriteLine($"Fetched {r.Rows.Count} rows, {r.Assertions.Count} assertions.");
 
         var compositionInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "02_composition_freehand_act.md"));
-        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(
+        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             endpoint, model, apiKey, "FreehandCompositionActAgent", "Decides structure/hero/emphasis for a freehand Act insight from real tenant data.",
-            compositionInstructions));
+            compositionInstructions)));
         var composeResult = await compositionAgent.ComposeAsync(r.Assertions, r.Findings, rowsJson, controlTotalsJson, dataQualityJson);
         output.WriteLine($"Compose: {composeResult.TotalTokens} tokens.");
 
         var callLog = new List<(string Sql, int ResultLength, bool Success)>();
         var narrateInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "v2/03_narrative_analyst.md"));
         var narrateAgent = new MafAnalystNarrativeAgent(
-            MafAgentFactory.CreateJsonAgent(endpoint, model, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions),
+            MafAgentFactory.CreateJsonAgent(new MafAgentSettings(endpoint, model, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions)),
             readOnlySqlConnectionString: connectionString,
             onSqlToolInvoked: async (runId, sql, result, success) =>
             {
@@ -77,20 +77,20 @@ public sealed class MindaActReportTest(ITestOutputHelper output)
                 await toolLog.RecordAsync(runId, "analyze_and_narrate", "fetch_scoped_sql_data", sql, success, result.Length);
             });
 
-        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(
+        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(new AnalystNarrativeRequest(
             composeResult.Value, r.Assertions, r.Findings, dimension, rowsJson, controlTotalsJson,
-            userId: UserId, customerId: TenantId, runId: labRunId);
+            UserId: UserId, CustomerId: TenantId, RunId: labRunId));
         output.WriteLine($"Narrate: {narrateResult.TotalTokens} tokens, {narrateResult.Value.Blocks.Count} blocks. SQL tool calls: {callLog.Count}");
 
         var renderInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "05_report_html_dimension_selection_act.md"));
-        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(
+        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(new MafAgentSettings(
             endpoint, model, apiKey, "DimensionSelectionActReportHtmlAgent", "Renders a freehand-composed Act insight as self-contained HTML.",
-            renderInstructions));
-        var renderResult = await renderAgent.RenderAsync(
+            renderInstructions)));
+        var renderResult = await renderAgent.RenderAsync(new ReportRenderRequest(
             composeResult.Value, narrateResult.Value, r.Assertions, "Minda Corporation Group", "dimension_selection", DateTime.UtcNow,
-            locationRows: null,
-            dimensionRowsJson: new Dictionary<string, string> { [dimension] = rowsJson },
-            dimensionControlTotalsJson: new Dictionary<string, string> { [dimension] = controlTotalsJson });
+            LocationRows: null,
+            DimensionRowsJson: new Dictionary<string, string> { [dimension] = rowsJson },
+            DimensionControlTotalsJson: new Dictionary<string, string> { [dimension] = controlTotalsJson }));
 
         var html = PoppinsFontInjector.Inject(renderResult.Value);
         const string outPath = @"D:\trpl-reginsights-dev\local-report-act-minda-sqltool.html";
@@ -126,9 +126,9 @@ public sealed class MindaActReportTest(ITestOutputHelper output)
         output.WriteLine($"Fetched {r.Rows.Count} rows, {r.Assertions.Count} assertions.");
 
         var compositionInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "02_composition_freehand_act.md"));
-        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(
+        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             endpoint, model, apiKey, "FreehandCompositionActAgent", "Decides structure/hero/emphasis for a freehand Act insight from real tenant data.",
-            compositionInstructions));
+            compositionInstructions)));
         var composeResult = await compositionAgent.ComposeAsync(r.Assertions, r.Findings, rowsJson, controlTotalsJson, dataQualityJson);
         output.WriteLine($"Compose: {composeResult.TotalTokens} tokens.");
 
@@ -136,22 +136,22 @@ public sealed class MindaActReportTest(ITestOutputHelper output)
         // constructed, never added to the model's tool list this run.
         var narrateInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "v2/03_narrative_analyst.md"));
         var narrateAgent = new MafAnalystNarrativeAgent(
-            MafAgentFactory.CreateJsonAgent(endpoint, model, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions));
+            MafAgentFactory.CreateJsonAgent(new MafAgentSettings(endpoint, model, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions)));
 
-        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(
+        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(new AnalystNarrativeRequest(
             composeResult.Value, r.Assertions, r.Findings, dimension, rowsJson, controlTotalsJson,
-            userId: UserId, customerId: TenantId, runId: labRunId);
+            UserId: UserId, CustomerId: TenantId, RunId: labRunId));
         output.WriteLine($"Narrate: {narrateResult.TotalTokens} tokens, {narrateResult.Value.Blocks.Count} blocks. (no SQL tool available this run)");
 
         var renderInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "05_report_html_dimension_selection_act.md"));
-        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(
+        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(new MafAgentSettings(
             endpoint, model, apiKey, "DimensionSelectionActReportHtmlAgent", "Renders a freehand-composed Act insight as self-contained HTML.",
-            renderInstructions));
-        var renderResult = await renderAgent.RenderAsync(
+            renderInstructions)));
+        var renderResult = await renderAgent.RenderAsync(new ReportRenderRequest(
             composeResult.Value, narrateResult.Value, r.Assertions, "Minda Corporation Group", "dimension_selection", DateTime.UtcNow,
-            locationRows: null,
-            dimensionRowsJson: new Dictionary<string, string> { [dimension] = rowsJson },
-            dimensionControlTotalsJson: new Dictionary<string, string> { [dimension] = controlTotalsJson });
+            LocationRows: null,
+            DimensionRowsJson: new Dictionary<string, string> { [dimension] = rowsJson },
+            DimensionControlTotalsJson: new Dictionary<string, string> { [dimension] = controlTotalsJson }));
 
         var html = PoppinsFontInjector.Inject(renderResult.Value);
         const string outPath = @"D:\trpl-reginsights-dev\local-report-act-minda-notool.html";

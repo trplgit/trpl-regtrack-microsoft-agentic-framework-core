@@ -9,6 +9,25 @@ using OpenAI.Responses;
 
 namespace Insights.Agents;
 
+/// <summary>One agent's deployment, prompt and limits. <see cref="ReasoningEffort"/> defaults to High and is ignored by CreateSimpleTextAgent.</summary>
+public sealed record MafAgentSettings(
+    string Endpoint,
+    string Model,
+    string ApiKey,
+    string Name,
+    string Description,
+    string Instructions,
+    ILlmUsageRecorder? Usage = null,
+    int? MaxTokensPerCall = null,
+    bool EnableSensitiveTelemetry = false,
+    LlmConcurrencyGate? ConcurrencyGate = null,
+    ResponseReasoningEffortLevel? ReasoningEffort = null,
+    ILogger? Logger = null)
+{
+    /// <summary>A record prints every member by default - this one holds an API key, so it must not.</summary>
+    public override string ToString() => $"{nameof(MafAgentSettings)} {{ Name = {Name}, Model = {Model}, Endpoint = {Endpoint} }}";
+}
+
 /// <summary>
 /// Builds a MAF <see cref="AIAgent"/> - shared by every agent that talks to the LLM directly
 /// (composition, composition reflection, narrative, narrative reflection, report HTML), so the
@@ -33,7 +52,7 @@ public static class MafAgentFactory
 
     /// <summary>
     /// For agents whose contract is a JSON object (composition, reflection, narrative).
-    /// <paramref name="reasoningEffort"/> [ADDED 2026-09-14, DEFAULT CHANGED 2026-09-15] defaults
+    /// <see cref="MafAgentSettings.ReasoningEffort"/> [ADDED 2026-09-14, DEFAULT CHANGED 2026-09-15] defaults
     /// to High, not null - necessary but NOT sufficient on its own (see the real finding below).
     /// </summary>
     /// <remarks>
@@ -52,16 +71,16 @@ public static class MafAgentFactory
     /// chosen over an explicit verbosity - that comment never actually tried Detailed; it does
     /// work, no rejection.
     /// </remarks>
-    public static AIAgent CreateJsonAgent(string endpoint, string model, string apiKey, string name, string description, string instructions, ILlmUsageRecorder? usage = null, int? maxTokensPerCall = null, bool enableSensitiveTelemetry = false, LlmConcurrencyGate? concurrencyGate = null, ResponseReasoningEffortLevel? reasoningEffort = null, ILogger? logger = null) =>
-        Create(endpoint, model, apiKey, name, description, instructions, ChatResponseFormat.Json, usage, maxTokensPerCall, enableSensitiveTelemetry, concurrencyGate, reasoningEffort ?? ResponseReasoningEffortLevel.High, supportsReasoning: true, logger);
+    public static AIAgent CreateJsonAgent(MafAgentSettings settings) =>
+        Create(settings, ChatResponseFormat.Json, settings.ReasoningEffort ?? ResponseReasoningEffortLevel.High, supportsReasoning: true);
 
     /// <summary>
     /// For agents whose output is NOT JSON - report HTML (05_report_html_fixed_holistic.md) produces a raw HTML
     /// document, and forcing ResponseFormat=Json here would be actively wrong, not just unhelpful.
     /// See <see cref="CreateJsonAgent"/>'s own remarks for the real reasoning-summary root cause.
     /// </summary>
-    public static AIAgent CreateTextAgent(string endpoint, string model, string apiKey, string name, string description, string instructions, ILlmUsageRecorder? usage = null, int? maxTokensPerCall = null, bool enableSensitiveTelemetry = false, LlmConcurrencyGate? concurrencyGate = null, ResponseReasoningEffortLevel? reasoningEffort = null, ILogger? logger = null) =>
-        Create(endpoint, model, apiKey, name, description, instructions, ChatResponseFormat.Text, usage, maxTokensPerCall, enableSensitiveTelemetry, concurrencyGate, reasoningEffort ?? ResponseReasoningEffortLevel.High, supportsReasoning: true, logger);
+    public static AIAgent CreateTextAgent(MafAgentSettings settings) =>
+        Create(settings, ChatResponseFormat.Text, settings.ReasoningEffort ?? ResponseReasoningEffortLevel.High, supportsReasoning: true);
 
     /// <summary>
     /// [ADDED 2026-09-26] For a genuinely non-reasoning model (gpt-4o-mini, the reasoning-trace
@@ -74,11 +93,11 @@ public static class MafAgentFactory
     /// concurrency gate, network timeout) but never attaches ReasoningOptions - the one real
     /// difference a non-reasoning model needs.
     /// </summary>
-    public static AIAgent CreateSimpleTextAgent(string endpoint, string model, string apiKey, string name, string description, string instructions, ILlmUsageRecorder? usage = null, int? maxTokensPerCall = null, bool enableSensitiveTelemetry = false, LlmConcurrencyGate? concurrencyGate = null, ILogger? logger = null) =>
-        Create(endpoint, model, apiKey, name, description, instructions, ChatResponseFormat.Text, usage, maxTokensPerCall, enableSensitiveTelemetry, concurrencyGate, reasoningEffort: null, supportsReasoning: false, logger);
+    public static AIAgent CreateSimpleTextAgent(MafAgentSettings settings) =>
+        Create(settings, ChatResponseFormat.Text, reasoningEffort: null, supportsReasoning: false);
 
     /// <summary>
-    /// [DIAG - temporary, ADDED 2026-09-29] <paramref name="logger"/> threads into MeteredChatClient
+    /// [DIAG - temporary, ADDED 2026-09-29] <see cref="MafAgentSettings.Logger"/> threads into MeteredChatClient
     /// so the exact moment a real LLM call starts, returns, or throws is visible in the worker's own
     /// logs - added after REQ-1076/1077 and several fresh diagnostic runs all hung at the very first
     /// LLM call (ComposeFreehandDimensionActivity) with ZERO signal anywhere: no exception, no
@@ -91,8 +110,10 @@ public static class MafAgentFactory
     /// exact start time instead of only the Durable Task history's coarser scheduled/never-completed
     /// signal. Optional and null-safe everywhere - no behaviour change when no logger is passed.
     /// </summary>
-    private static AIAgent Create(string endpoint, string model, string apiKey, string name, string description, string instructions, ChatResponseFormat responseFormat, ILlmUsageRecorder? usage, int? maxTokensPerCall, bool enableSensitiveTelemetry, LlmConcurrencyGate? concurrencyGate, ResponseReasoningEffortLevel? reasoningEffort, bool supportsReasoning, ILogger? logger = null)
+    private static AIAgent Create(MafAgentSettings settings, ChatResponseFormat responseFormat, ResponseReasoningEffortLevel? reasoningEffort, bool supportsReasoning)
     {
+        var (endpoint, model, apiKey, name, description, instructions, usage, maxTokensPerCall, enableSensitiveTelemetry, concurrencyGate, _, logger) = settings;
+
         /*  [BUG FOUND LIVE, 2026-09-01] The SDK's own default NetworkTimeout is 100 seconds
             (ClientPipelineOptions.NetworkTimeout - confirmed via the SDK's own
             TaskCanceledException message, which names this exact property). A real render call

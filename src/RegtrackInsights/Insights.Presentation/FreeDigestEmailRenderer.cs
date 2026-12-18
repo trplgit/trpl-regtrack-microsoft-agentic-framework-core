@@ -33,45 +33,21 @@ public sealed partial class FreeDigestEmailRenderer(string templateDirectory, st
         var html = await RenderHtmlAsync(body, tenantName, edition, upgradeUrl, UnsubscribeSentinel, portalUrl, cancellationToken);
 
         // Unsubscribe link removed from digest.html - the sentinel no longer appears in the
-        // rendered shell, so the exactly-once assertion below would always throw. Commented out
-        // along with the template markup (digest.html) and the SubstituteUnsubscribeUrl check below.
-        // var occurrences = CountOccurrences(html, UnsubscribeSentinel);
-        // if (occurrences != 1)
-        //     throw new InvalidOperationException(
-        //         $"Digest artifact render produced {occurrences} occurrence(s) of the unsubscribe sentinel, expected exactly 1 - refusing to store an artifact with no (or an ambiguous) unsubscribe link.");
+        // rendered shell, so nothing is asserted here. If the link returns, restore an exactly-once
+        // check on the sentinel here and in SubstituteUnsubscribeUrl (ADR-0001 D9).
 
         return html;
     }
 
     /// <summary>
     /// SEND-phase transform: swaps the sentinel for one recipient's real, signed unsubscribe URL.
-    /// Asserts the sentinel is present exactly once beforehand - anything else means the stored
-    /// artifact was altered or corrupted since generation, and this recipient must not be mailed
-    /// (ADR-0001 D9).
     /// </summary>
     public static string SubstituteUnsubscribeUrl(string artifactHtml, string realUnsubscribeUrl)
     {
         // Unsubscribe link removed from digest.html - the sentinel is never rendered into the
-        // artifact anymore, so this is a no-op. Commented out along with the exactly-once
-        // assertion (see RenderHtmlForArtifactAsync above) rather than deleted.
-        // var occurrences = CountOccurrences(artifactHtml, UnsubscribeSentinel);
-        // if (occurrences != 1)
-        //     throw new InvalidOperationException(
-        //         $"Digest artifact has {occurrences} occurrence(s) of the unsubscribe sentinel, expected exactly 1 - refusing to send a possibly-altered artifact.");
+        // artifact anymore, so this is a no-op (see RenderHtmlForArtifactAsync above).
 
         return artifactHtml.Replace(UnsubscribeSentinel, realUnsubscribeUrl, StringComparison.Ordinal);
-    }
-
-    private static int CountOccurrences(string haystack, string needle)
-    {
-        var count = 0;
-        var index = 0;
-        while ((index = haystack.IndexOf(needle, index, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            index += needle.Length;
-        }
-        return count;
     }
 
     /// <summary>

@@ -71,9 +71,9 @@ public sealed class ReasoningTraceLabTest(ITestOutputHelper output)
         // this session: ComposeAsync never extracted a ReasoningSummary at all - fixed here inline,
         // not in production code yet, since that is a separate change from this lab proof). ----
         var compositionInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "02_composition_freehand_licence.md"));
-        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(
+        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             endpoint, narrateModel, apiKey, "FreehandCompositionLicenceAgent", "Decides structure/hero/emphasis for a freehand Licence insight from real tenant data.",
-            compositionInstructions));
+            compositionInstructions)));
         var composeResult = await compositionAgent.ComposeAsync(r.Assertions, r.Findings, rowsJson, controlTotalsJson, dataQualityJson);
         output.WriteLine($"[{Dimension}] Compose: {composeResult.TotalTokens} tokens.");
         // ComposeAsync does not currently extract/return a ReasoningSummary (real gap found live
@@ -82,7 +82,7 @@ public sealed class ReasoningTraceLabTest(ITestOutputHelper output)
 
         var narrateInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "v2/03_narrative_analyst.md"));
         var narrateAgent = new MafAnalystNarrativeAgent(
-            MafAgentFactory.CreateJsonAgent(endpoint, narrateModel, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions),
+            MafAgentFactory.CreateJsonAgent(new MafAgentSettings(endpoint, narrateModel, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions)),
             readOnlySqlConnectionString: connectionString,
             onSqlToolInvoked: async (runId, sql, toolResult, success) =>
             {
@@ -97,22 +97,22 @@ public sealed class ReasoningTraceLabTest(ITestOutputHelper output)
                 }
             });
 
-        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(
+        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(new AnalystNarrativeRequest(
             composeResult.Value, r.Assertions, r.Findings, Dimension, rowsJson, controlTotalsJson,
-            userId: UserId, customerId: TenantId, runId: labRunId);
+            UserId: UserId, CustomerId: TenantId, RunId: labRunId));
         output.WriteLine($"[{Dimension}] Narrate: {narrateResult.TotalTokens} tokens, {narrateResult.Value.Blocks.Count} blocks.");
 
         // ---- Real render call - the actual customer-facing report HTML, so this lab produces
         // both halves of the story: the report itself, and the trace explaining it. ----
         var renderInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "05_report_html_dimension_selection_licence.md"));
-        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(
+        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(new MafAgentSettings(
             endpoint, narrateModel, apiKey, "DimensionSelectionLicenceReportHtmlAgent", "Renders a freehand-composed Licence insight as self-contained HTML.",
-            renderInstructions));
-        var renderResult = await renderAgent.RenderAsync(
+            renderInstructions)));
+        var renderResult = await renderAgent.RenderAsync(new ReportRenderRequest(
             composeResult.Value, narrateResult.Value, r.Assertions, "Minda Corporation Group", "dimension_selection", DateTime.UtcNow,
-            locationRows: null,
-            dimensionRowsJson: new Dictionary<string, string> { [Dimension] = rowsJson },
-            dimensionControlTotalsJson: new Dictionary<string, string> { [Dimension] = controlTotalsJson });
+            LocationRows: null,
+            DimensionRowsJson: new Dictionary<string, string> { [Dimension] = rowsJson },
+            DimensionControlTotalsJson: new Dictionary<string, string> { [Dimension] = controlTotalsJson }));
         output.WriteLine($"[{Dimension}] Render: {renderResult.TotalTokens} tokens.");
 
         var reportHtml = PoppinsFontInjector.Inject(renderResult.Value);
@@ -154,9 +154,9 @@ public sealed class ReasoningTraceLabTest(ITestOutputHelper output)
         // ---- Real gpt-4o-mini explainer call - same endpoint/key as every other real agent
         // (Llm:Maf), deliberately a smaller/cheaper deployment for this explain-only task. ----
         var explainerInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "08_reasoning_explainer.md"));
-        var explainerAgent = new MafReasoningExplainerAgent(MafAgentFactory.CreateSimpleTextAgent(
+        var explainerAgent = new MafReasoningExplainerAgent(MafAgentFactory.CreateSimpleTextAgent(new MafAgentSettings(
             endpoint, "gpt-4o-mini", apiKey, "ReasoningExplainerAgent", "Explains a report's own provenance from its real trace bundle.",
-            explainerInstructions));
+            explainerInstructions)));
         var explainResult = await explainerAgent.ExplainAsync(bundle);
         output.WriteLine($"[{Dimension}] Explain: {explainResult.TotalTokens} tokens.");
 

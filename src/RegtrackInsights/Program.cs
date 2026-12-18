@@ -166,8 +166,8 @@ var healthCheckToken = app.Services.GetRequiredService<IOptions<HealthCheckAuthC
 if (string.IsNullOrWhiteSpace(healthCheckToken))
 {
     app.Logger.LogError(
-        "STARTUP: HealthCheckAuth:Token is not set, so /health, /health/ready and /health/live are " +
-        "being served ANONYMOUSLY. Add the token via the HealthCheckAuth__Token environment variable " +
+        "STARTUP: HealthCheckAuth:Token is not set, so /health/ready and /health/live are being " +
+        "served ANONYMOUSLY and the full /health diagnostic is refused (401). Add the token via the HealthCheckAuth__Token environment variable " +
         "(never appsettings.json in a real environment) once this host sits behind an ingress.");
 }
 

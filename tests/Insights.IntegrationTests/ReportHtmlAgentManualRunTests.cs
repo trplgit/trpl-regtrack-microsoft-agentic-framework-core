@@ -53,14 +53,14 @@ public sealed class ReportHtmlAgentManualRunTests(ITestOutputHelper output)
 
         var plan = FixedHolisticComposition.Build();
 
-        var narrativeAgent = new MafNarrativeAgent(MafAgentFactory.CreateJsonAgent(
-            endpoint, model, apiKey, "NarrativeAgent", "Writes prose from typed assertions only.", await LoadPromptAsync("03_narrative.md")));
+        var narrativeAgent = new MafNarrativeAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
+            endpoint, model, apiKey, "NarrativeAgent", "Writes prose from typed assertions only.", await LoadPromptAsync("03_narrative.md"))));
         var narrative = (await narrativeAgent.NarrateAsync(plan, assertions, findings)).Value;
         output.WriteLine($"Composed + narrated {narrative.Blocks.Count} blocks");
 
-        var htmlAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(
-            endpoint, model, apiKey, "ReportHtmlAgent", "Renders the approved report as self-contained HTML.", await LoadPromptAsync("05_report_html_fixed_holistic.md")));
-        var html = (await htmlAgent.RenderAsync(plan, narrative, assertions, tenantName: $"Tenant {customerId} (UAT)", reportType: FixedHolisticComposition.ReportType, generatedAt: DateTime.UtcNow, locationRows: location.Rows)).Value;
+        var htmlAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(new MafAgentSettings(
+            endpoint, model, apiKey, "ReportHtmlAgent", "Renders the approved report as self-contained HTML.", await LoadPromptAsync("05_report_html_fixed_holistic.md"))));
+        var html = (await htmlAgent.RenderAsync(new ReportRenderRequest(plan, narrative, assertions, TenantName: $"Tenant {customerId} (UAT)", ReportType: FixedHolisticComposition.ReportType, GeneratedAt: DateTime.UtcNow, LocationRows: location.Rows))).Value;
 
         var outputPath = Environment.GetEnvironmentVariable("REPORT_HTML_OUTPUT_PATH")
             ?? Path.Combine(AppContext.BaseDirectory, "rendered-report.html");

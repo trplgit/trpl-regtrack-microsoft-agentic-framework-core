@@ -2,6 +2,16 @@
 
 namespace Insights.Data;
 
+/// <summary>What happened to one recipient's digest for one week.</summary>
+public sealed record DigestSendOutcome(
+    int CustomerId,
+    long UserId,
+    DateOnly WeekEnding,
+    string Outcome,
+    string? Source = null,
+    string? ProviderUsed = null,
+    string? Detail = null);
+
 /// <summary>
 /// Wraps the free weekly digest (sql/06) - product 18, RegInsights Basic.
 ///
@@ -87,9 +97,7 @@ public interface IFreeDigestRepository
     Task<bool> TryClaimSendAsync(int customerId, long userId, DateOnly weekEnding, CancellationToken cancellationToken = default);
 
     /// <summary>Records what happened, for metrics and for "did this tenant get last week's digest?".</summary>
-    Task RecordOutcomeAsync(int customerId, long userId, DateOnly weekEnding, string outcome,
-        string? source = null, string? providerUsed = null, string? detail = null,
-        CancellationToken cancellationToken = default);
+    Task RecordOutcomeAsync(DigestSendOutcome request, CancellationToken cancellationToken = default);
 
     /// <summary>Hands an unsent claim back so a retry is possible in the same week.</summary>
     Task ReleaseClaimAsync(int customerId, long userId, DateOnly weekEnding, CancellationToken cancellationToken = default);

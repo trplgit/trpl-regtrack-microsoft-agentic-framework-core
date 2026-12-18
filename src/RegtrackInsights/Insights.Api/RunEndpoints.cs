@@ -39,17 +39,10 @@ public static class RunEndpoints
 
     public static IEndpointRouteBuilder MapInsightsRunEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/insights/reports", async (
-            [FromBody] GenerateReportRequest request,
-            [FromServices] IInsightsCaller caller,
-            [FromServices] ITenantDirectoryRepository tenants,
-            [FromServices] IScopeRepository scope,
-            [FromServices] ICooldownRepository cooldown,
-            [FromServices] IInsightsRunEnqueuer enqueuer,
-            [FromServices] IReportRequestRepository requests,
-            [FromServices] ILoggerFactory loggerFactory,
-            CancellationToken cancellationToken) =>
+        app.MapPost("/api/insights/reports", async ([AsParameters] GenerateReportInputs inputs, CancellationToken cancellationToken) =>
         {
+            var (request, caller, tenants, scope, cooldown, enqueuer, requests, loggerFactory) = inputs;
+
             // Same ordering as the stream endpoint: authorise against the AUTHENTICATED caller
             // before touching anything scope- or run-related, never trust the client-supplied
             // tenantId on its own (API_CONTRACTS.md cross-cutting rule 1, the IDOR guard).
@@ -336,9 +329,13 @@ public static class RunEndpoints
             request.TenantId, reportType, request.Scope.ToDescriptor(), dimension, cancellationToken);
         if (!cooldownResult.IsOpen)
         {
-            var message = cooldownResult.DaysRemaining is { } daysRemaining
-                ? $"You already generated a report for this. There is a cooldown period and {daysRemaining} day{(daysRemaining == 1 ? "" : "s")} left."
-                : null;
+            string? message = null;
+            if (cooldownResult.DaysRemaining is { } daysRemaining)
+            {
+                var dayWord = daysRemaining == 1 ? "day" : "days";
+                message = $"You already generated a report for this. There is a cooldown period and {daysRemaining} {dayWord} left.";
+            }
+
             return new GeneratedReportUnit(
                 dimension, reportType, "cooldown",
                 NextAvailableUtc: cooldownResult.NextAvailableUtc,
@@ -364,10 +361,10 @@ public static class RunEndpoints
         // (tenant, scope, reportType, period), so a second call for the same key attaches to the
         // already-running instance instead of starting a duplicate. effectivePeriod (not
         // request.Period) is what makes that key correctly per-dimension - see above.
-        var runId = await enqueuer.EnqueueAsync(
-            request.TenantId, reportType, request.Scope, effectivePeriod, callerUserId, cancellationToken,
-            requestedDimensions: requestedDimensions, reqId: reqId.ToString(),
-            windowStart: resolvedWindow?.StartInclusive, windowEnd: resolvedWindow?.EndExclusive);
+        var runId = await enqueuer.EnqueueAsync(new EnqueueRunRequest(
+            request.TenantId, reportType, request.Scope, effectivePeriod, callerUserId,
+            RequestedDimensions: requestedDimensions, ReqId: reqId.ToString(),
+            WindowStart: resolvedWindow?.StartInclusive, WindowEnd: resolvedWindow?.EndExclusive), cancellationToken);
 
         return new GeneratedReportUnit(dimension, reportType, "queued", runId, $"/api/insights/runs/{runId}/stream");
     }
@@ -616,6 +613,17 @@ public static class RunEndpoints
         await http.Response.WriteAsync(frame, cancellationToken);
         await http.Response.Body.FlushAsync(cancellationToken);
     }
+
+    /// <summary>The generate endpoint's body plus the services it needs, bound together.</summary>
+    internal sealed record GenerateReportInputs(
+        [FromBody] GenerateReportRequest Request,
+        [FromServices] IInsightsCaller Caller,
+        [FromServices] ITenantDirectoryRepository Tenants,
+        [FromServices] IScopeRepository Scope,
+        [FromServices] ICooldownRepository Cooldown,
+        [FromServices] IInsightsRunEnqueuer Enqueuer,
+        [FromServices] IReportRequestRepository Requests,
+        [FromServices] ILoggerFactory LoggerFactory);
 }
 
 /// <summary>
