@@ -138,10 +138,10 @@ public static class ObservabilityRegistration
         // Same LangFuse server as the paid project unless overridden.
         var endpoint = configuration["Otel:Basic:LangfuseEndpoint"] is { Length: > 0 } basicEndpoint
             ? basicEndpoint
-            : configuration["Otel:LangfuseEndpoint"] is { Length: > 0 } sharedEndpoint
-                ? sharedEndpoint
-                : throw new InvalidOperationException(
-                    "The Insights Basic LangFuse keys are set but no endpoint is: set Otel:Basic:LangfuseEndpoint or Otel:LangfuseEndpoint.");
+            : configuration["Otel:LangfuseEndpoint"];
+        if (string.IsNullOrEmpty(endpoint))
+            throw new InvalidOperationException(
+                "The Insights Basic LangFuse keys are set but no endpoint is: set Otel:Basic:LangfuseEndpoint or Otel:LangfuseEndpoint.");
 
         var basicAuthValue = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{publicKey}:{secretKey}"));
 

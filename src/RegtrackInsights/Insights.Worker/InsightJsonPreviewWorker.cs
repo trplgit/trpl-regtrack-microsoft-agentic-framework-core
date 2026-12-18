@@ -231,13 +231,15 @@ public sealed class InsightJsonPreviewWorker(
             summary.AppendLine($"REPLAY from {replayDir}: {captured.Count} captured scope group(s), no database used.");
 
             var forced = configuration.GetValue<int?>("FreeDigest:UserId");
-            var chosen = forced is { } f
-                ? captured.Contains(f)
-                    ? [f]
-                    : throw new InvalidOperationException($"Tenant {tenantId} has no capture for user {f}. Captured: {string.Join(", ", captured)}.")
-                : string.Equals(configuration["FreeDigest:InsightPreview:Groups"], "all", StringComparison.OrdinalIgnoreCase)
-                    ? captured
-                    : captured.Take(1).ToList();
+            var chosen = string.Equals(configuration["FreeDigest:InsightPreview:Groups"], "all", StringComparison.OrdinalIgnoreCase)
+                ? captured
+                : captured.Take(1).ToList();
+            if (forced is { } f)
+            {
+                if (!captured.Contains(f))
+                    throw new InvalidOperationException($"Tenant {tenantId} has no capture for user {f}. Captured: {string.Join(", ", captured)}.");
+                chosen = [f];
+            }
 
             return chosen.Select(u => new DigestScopeGroup($"replay-u{u}", u, [])).ToList();
         }
@@ -267,9 +269,9 @@ public sealed class InsightJsonPreviewWorker(
         {
             // COST CONTROL: every group is a set of five proc reads and one LLM call. First group by default.
             var limit = configuration["FreeDigest:InsightPreview:Groups"];
-            var take = string.Equals(limit, "all", StringComparison.OrdinalIgnoreCase)
-                ? resolved.Groups.Count
-                : int.TryParse(limit, out var n) && n > 0 ? n : 1;
+            var take = int.TryParse(limit, out var n) && n > 0 ? n : 1;
+            if (string.Equals(limit, "all", StringComparison.OrdinalIgnoreCase))
+                take = resolved.Groups.Count;
             return resolved.Groups.Take(take).ToList();
         }
 

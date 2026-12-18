@@ -32,17 +32,19 @@ public sealed class HealthCheckTokenMiddleware
 
     /// <summary>
     /// Passes the request on when the header matches the configured token, and short-circuits with
-    /// 401 when it does not. When no token is configured at all, every request passes through
-    /// untouched.
+    /// 401 when it does not. When no token is configured, only the two Kubernetes probe paths pass
+    /// through; everything else under /health is refused.
     /// </summary>
     public async Task InvokeAsync(HttpContext context)
     {
-        // Fail OPEN when no token is configured. These endpoints back the Kubernetes readiness,
+        // PROBE PATHS fail OPEN when no token is configured. They back the Kubernetes readiness,
         // liveness and startup probes. Rejecting every probe in an environment with no Secret
         // configured yet would pull the pod from service and then CrashLoopBackOff it - an
         // unauthenticated health endpoint is a leak, a CrashLoopBackOff is an outage, and outages
         // lose. Program.cs logs the gap loudly at startup instead.
-        if (_expectedToken is null)
+        // [2026-12-18, CodeAnt CWE-862] The full /health diagnostic lists every registered check and
+        // is never probed by Kubernetes, so that reasoning does not cover it: it fails CLOSED.
+        if (_expectedToken is null && IsProbePath(context.Request.Path))
         {
             await _next(context);
             return;
@@ -59,9 +61,12 @@ public sealed class HealthCheckTokenMiddleware
         await _next(context);
     }
 
+    private static bool IsProbePath(PathString path) =>
+        path.StartsWithSegments("/health/ready") || path.StartsWithSegments("/health/live");
+
     private bool IsAuthorized(HttpRequest request)
     {
-        if (!request.Headers.TryGetValue(HeaderName, out var supplied))
+        if (_expectedToken is null || !request.Headers.TryGetValue(HeaderName, out var supplied))
             return false;
 
         return SharedSecretTokenComparer.Matches(_expectedToken, supplied.ToString());

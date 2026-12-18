@@ -336,9 +336,13 @@ public static class RunEndpoints
             request.TenantId, reportType, request.Scope.ToDescriptor(), dimension, cancellationToken);
         if (!cooldownResult.IsOpen)
         {
-            var message = cooldownResult.DaysRemaining is { } daysRemaining
-                ? $"You already generated a report for this. There is a cooldown period and {daysRemaining} day{(daysRemaining == 1 ? "" : "s")} left."
-                : null;
+            string? message = null;
+            if (cooldownResult.DaysRemaining is { } daysRemaining)
+            {
+                var dayWord = daysRemaining == 1 ? "day" : "days";
+                message = $"You already generated a report for this. There is a cooldown period and {daysRemaining} {dayWord} left.";
+            }
+
             return new GeneratedReportUnit(
                 dimension, reportType, "cooldown",
                 NextAvailableUtc: cooldownResult.NextAvailableUtc,

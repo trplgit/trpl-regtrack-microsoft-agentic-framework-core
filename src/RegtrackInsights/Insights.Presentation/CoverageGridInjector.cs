@@ -82,7 +82,7 @@ public static partial class CoverageGridInjector
         // mapping, not just the "zero flags" subset.
         var mappedStores = counts.Total - counts.Unmapped;
         var mappedPct = counts.Total == 0 ? 0m : Math.Round(100m * mappedStores / counts.Total, 1);
-        var tone = mappedPct >= 95 ? "ok" : mappedPct >= 80 ? "warn" : "bad";
+        var tone = mappedPct switch { >= 95 => "ok", >= 80 => "warn", _ => "bad" };
         var toneLabel = tone switch { "ok" => "Broadly good", "warn" => "Needs attention", _ => "Coverage gap" };
 
         var sb = new StringBuilder();

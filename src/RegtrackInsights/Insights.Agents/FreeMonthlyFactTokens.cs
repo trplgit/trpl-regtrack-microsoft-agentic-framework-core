@@ -734,10 +734,13 @@ public static partial class FreeMonthlyFactTokens
     {
         foreach (Match o in OpenerPattern().Matches(sentence))
         {
-            var period = o.Groups["prev"].Success ? "prev"
-                : o.Groups["sofar"].Success ? "sofar"
-                : o.Groups["rest"].Success ? "rest"
-                : "stock";
+            var period = o.Groups switch
+            {
+                var g when g["prev"].Success => "prev",
+                var g when g["sofar"].Success => "sofar",
+                var g when g["rest"].Success => "rest",
+                _ => "stock",
+            };
             yield return (o.Index, period);
         }
     }

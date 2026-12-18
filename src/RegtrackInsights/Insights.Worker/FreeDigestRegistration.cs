@@ -268,11 +268,13 @@ public static class FreeDigestRegistration
                 /*  Optional, and deliberately so: absent means no temperature is sent and the
                     deployment's own default applies. An explicit value is rejected outright by some
                     deployments, so this must stay "unset" rather than defaulting to a number.     */
-                var temperature = configuration["Llm:AzureOpenAi:Temperature"] is { Length: > 0 } rawTemperature
-                    ? double.TryParse(rawTemperature, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && parsed is >= 0 and <= 2
-                        ? parsed
-                        : throw new InvalidOperationException("Llm:AzureOpenAi:Temperature must be a number between 0 and 2, or absent to use the deployment default.")
-                    : (double?)null;
+                double? temperature = null;
+                if (configuration["Llm:AzureOpenAi:Temperature"] is { Length: > 0 } rawTemperature)
+                {
+                    if (!double.TryParse(rawTemperature, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) || parsed is not (>= 0 and <= 2))
+                        throw new InvalidOperationException("Llm:AzureOpenAi:Temperature must be a number between 0 and 2, or absent to use the deployment default.");
+                    temperature = parsed;
+                }
 
                 /*  ReasoningEffort present = this is a reasoning deployment (gpt-5.6-luna and
                     siblings). It steers accuracy in place of temperature, which such a model

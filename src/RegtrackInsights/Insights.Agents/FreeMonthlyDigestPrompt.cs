@@ -433,10 +433,12 @@ public sealed partial class FreeMonthlyDigestPrompt
     {
         /*  [2026-10-12] With tokens, a scope size the model may quote is shown as its token plus the
             value ("{{F:loc_in_scope}} = 79"); one it has no token for is shown as a size only. */
-        object? Value(string key) =>
-            facts.FirstOrDefault(f => f.FactKey == key) is { } f
-                ? tokenOf?.Invoke(key) is { } t ? $"{t} = {f.FactValue}" : f.FactValue
-                : null;
+        object? Value(string key)
+        {
+            if (facts.FirstOrDefault(x => x.FactKey == key) is not { } fact)
+                return null;
+            return tokenOf?.Invoke(key) is { } token ? $"{token} = {fact.FactValue}" : fact.FactValue;
+        }
 
         return new
         {
@@ -525,10 +527,14 @@ public sealed partial class FreeMonthlyDigestPrompt
             shares from the facts, never a new number.                                          */
         var lastMonthOpenPct = Pct(lastMonthOpen, lastMonthDue);
         var thisMonthPastDuePct = Pct(thisMonthPastDue, thisMonthDue);
-        var monthTrend = lastMonthOpenPct is null || thisMonthPastDuePct is null ? null
-            : thisMonthPastDuePct - lastMonthOpenPct >= 15 ? "this_month_is_slipping_more_than_last_month_did"
-            : lastMonthOpenPct - thisMonthPastDuePct >= 15 ? "this_month_is_slipping_less_than_last_month_did"
-            : "this_month_is_going_much_like_last_month";
+        // Null when either month has no percentage - there is nothing to compare.
+        var monthTrend = (thisMonthPastDuePct - lastMonthOpenPct) switch
+        {
+            null => null,
+            >= 15 => "this_month_is_slipping_more_than_last_month_did",
+            <= -15 => "this_month_is_slipping_less_than_last_month_did",
+            _ => "this_month_is_going_much_like_last_month",
+        };
 
         return new
         {
@@ -833,8 +839,13 @@ public sealed partial class FreeMonthlyDigestPrompt
             requirement stated in prose two thousand tokens earlier is not.                       */
         var factTokens = FreeMonthlyFactTokens.Build(data, sentFacts, named, examples, RatioWorthStating, BoundsAFigure.Contains);
         string? TokenOf(string key) => factTokens.ContainsKey("{{F:" + key + "}}") ? "{{F:" + key + "}}" : null;
-        string? FieldToken(string? owner, string field) =>
-            owner is null ? null : factTokens.ContainsKey(owner[..^2] + ":" + field + "}}") ? owner[..^2] + ":" + field + "}}" : null;
+        string? FieldToken(string? owner, string field)
+        {
+            if (owner is null)
+                return null;
+            var token = owner[..^2] + ":" + field + "}}";
+            return factTokens.ContainsKey(token) ? token : null;
+        }
 
         var message = new
         {

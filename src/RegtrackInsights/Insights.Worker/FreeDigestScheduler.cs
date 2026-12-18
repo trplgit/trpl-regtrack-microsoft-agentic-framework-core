@@ -47,7 +47,7 @@ public sealed class FreeDigestScheduler(
 
         // Clock-aligned wakes, not a boot-relative PeriodicTimer - see FreeDigestScheduleClock.
         // The first check runs immediately, so a worker that was down at a phase start catches up.
-        while (true)
+        while (!stoppingToken.IsCancellationRequested)
         {
             try
             {

@@ -9,7 +9,7 @@ namespace Insights.Agents;
 /// </summary>
 public static partial class FreeMonthlyPromptFiles
 {
-    public static string SharedRules() => "06_freetier_monthly_shared_rules.md";
+    public const string SharedRules = "06_freetier_monthly_shared_rules.md";
 
     public static string ForSlot(MonthlyDigestSlot slot) => slot switch
     {
@@ -43,7 +43,7 @@ public sealed class FreeMonthlyDigestWriter(IClaudeClient client, IPromptLoader 
     public async Task<string> LoadSystemPromptAsync(
         MonthlyDigestSlot slot, CancellationToken cancellationToken = default)
     {
-        var shared = await promptLoader.LoadAsync(FreeMonthlyPromptFiles.SharedRules(), cancellationToken);
+        var shared = await promptLoader.LoadAsync(FreeMonthlyPromptFiles.SharedRules, cancellationToken);
         var slotPrompt = await promptLoader.LoadAsync(FreeMonthlyPromptFiles.ForSlot(slot), cancellationToken);
         return $"{shared}\n\n---\n\n{slotPrompt}";
     }

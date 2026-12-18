@@ -149,13 +149,9 @@ public sealed class FreeDigestSettings
         string.IsNullOrWhiteSpace(RecipientOverride) ? resolvedRecipientEmail : RecipientOverride;
 
     /// <summary>
-    /// Per-recipient unsubscribe link.
-    ///
-    /// TODO (spec Section 5.4): this is currently an addressing scheme only - there is no durable
-    /// opt-out store behind it yet, and sql/06 still has the TODO where opt-outs should be
-    /// subtracted from the recipient count. Opt-out MUST survive tier changes, or an
-    /// upgrade/downgrade cycle silently re-subscribes someone who asked to stop. Replace the
-    /// query string with a signed, non-guessable token when that store lands.
+    /// Per-recipient unsubscribe link, carrying a signed token so it cannot be guessed. The endpoint
+    /// behind it (DigestEndpoints) records a durable opt-out, which MUST survive tier changes
+    /// (spec Section 5.4) or an upgrade/downgrade cycle silently re-subscribes someone who asked to stop.
     /// </summary>
     public string BuildUnsubscribeUrl(int customerId, long userId)
     {

@@ -160,9 +160,12 @@ public static partial class InsightCardBuilder
             .Select(c =>
             {
                 var unit = c.Fact.FactValue == 1 ? InsightCardRules.Singular(c.Unit) : c.Unit;
-                var label = nameTheUnit && !c.Qualifier.Equals(c.Unit, StringComparison.OrdinalIgnoreCase)
-                    ? $"{unit} {c.Qualifier}"
-                    : c.Fact.FactValue == 1 && c.Qualifier.Equals(c.Unit, StringComparison.OrdinalIgnoreCase) ? unit : c.Qualifier;
+                var qualifierIsUnit = c.Qualifier.Equals(c.Unit, StringComparison.OrdinalIgnoreCase);
+                var label = c.Qualifier;
+                if (nameTheUnit && !qualifierIsUnit)
+                    label = $"{unit} {c.Qualifier}";
+                else if (c.Fact.FactValue == 1 && qualifierIsUnit)
+                    label = unit;
 
                 return new InsightSupportingMetric(label, c.Fact.FactValue, c.Unit);
             })
@@ -194,9 +197,9 @@ public static partial class InsightCardBuilder
         var unit = InsightCardRules.UnitForDetector(c.Detector);
         var noun = InsightCardRules.ShortNounForDetector(c.Detector);
 
-        var label = c.EntityKind is "user" or "person"
-            ? noun.Length > 0 ? $"{Capitalise(unit)} {noun} held by {name}" : $"{Capitalise(unit)} held by {name}"
-            : noun.Length > 0 ? $"{Capitalise(unit)} {noun} at {name}" : $"{Capitalise(unit)} at {name}";
+        var what = noun.Length > 0 ? $"{Capitalise(unit)} {noun}" : Capitalise(unit);
+        var link = c.EntityKind is "user" or "person" ? "held by" : "at";
+        var label = $"{what} {link} {name}";
 
         var direction = InsightCardRules.Direction(impactClass, c.Detector);
 

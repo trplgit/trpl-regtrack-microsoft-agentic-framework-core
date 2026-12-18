@@ -58,6 +58,7 @@ public sealed class DurableTaskRunEnqueuer(TaskHubClient client, bool runVisionQ
         }
         catch (OrchestrationAlreadyExistsException)
         {
+            // Deliberately ignored: the run already exists, so the caller attaches to it - see above.
         }
 
         return runId;

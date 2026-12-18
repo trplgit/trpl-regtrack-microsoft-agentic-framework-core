@@ -199,8 +199,9 @@ public static partial class TenantMemoryCompactor
             var isHeading = first.StartsWith("### ", StringComparison.Ordinal);
             var title = isHeading ? first[4..].Trim() : "";
             var isKeep = isHeading && title.StartsWith("Keep", StringComparison.OrdinalIgnoreCase);
-            DateOnly? date = isHeading && DateOnly.TryParseExact(title.Length >= 10 ? title[..10] : "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
-                ? d : null;
+            DateOnly? date = null;
+            if (isHeading && DateOnly.TryParseExact(title.Length >= 10 ? title[..10] : "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+                date = d;
             blocks.Add(new Block(t, isKeep, date));
             current.Clear();
         }

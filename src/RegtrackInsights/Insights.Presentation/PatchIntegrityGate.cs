@@ -89,14 +89,9 @@ public static partial class PatchIntegrityGate
                 violations.Add($"card {ordinal} visible numbers changed ({string.Join(' ', numbersBefore)} -> {string.Join(' ', numbersAfter)})");
             foreach (var el in AllElements(a))
             {
-                foreach (var attr in el.Attributes)
-                {
-                    if (attr.Name.StartsWith("on", StringComparison.OrdinalIgnoreCase))
-                    {
-                        violations.Add($"card {ordinal} uses an inline handler attribute '{attr.Name}' (stripped by the sanitizer, so it would never run)");
-                        break;
-                    }
-                }
+                var handler = el.Attributes.FirstOrDefault(x => x.Name.StartsWith("on", StringComparison.OrdinalIgnoreCase));
+                if (handler is not null)
+                    violations.Add($"card {ordinal} uses an inline handler attribute '{handler.Name}' (stripped by the sanitizer, so it would never run)");
             }
             var scripts = a.QuerySelectorAll("script").ToList();
             if (scripts.Any(s => s.HasAttribute("src")))

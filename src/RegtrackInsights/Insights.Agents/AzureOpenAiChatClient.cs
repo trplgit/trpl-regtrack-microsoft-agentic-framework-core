@@ -51,12 +51,8 @@ public sealed class AzureOpenAiChatClient(
     private static string NormalizeResourceRoot(string endpoint)
     {
         var root = endpoint.TrimEnd('/');
-        foreach (var suffix in UnifiedApiSuffixes)
-        {
-            if (root.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-                return root[..^suffix.Length];
-        }
-        return root;
+        var suffix = UnifiedApiSuffixes.FirstOrDefault(s => root.EndsWith(s, StringComparison.OrdinalIgnoreCase));
+        return suffix is null ? root : root[..^suffix.Length];
     }
 
     public async Task<ClaudeCompletionResult> CompleteAsync(string systemPrompt, string userMessage, int maxTokens, CancellationToken cancellationToken = default)

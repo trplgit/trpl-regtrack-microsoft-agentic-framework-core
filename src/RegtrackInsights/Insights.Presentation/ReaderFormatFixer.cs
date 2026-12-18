@@ -50,15 +50,19 @@ public static partial class ReaderFormatFixer
                 return m.Value;
             var inner = m.Groups["inner"].Value;
             var kept = UnwantedSentence().Replace(inner, x => InlineOpen().Count(x.Value) == InlineClose().Count(x.Value) ? "" : x.Value);
-            return kept.Length == inner.Length ? m.Value
-                : $"{m.Groups["open"].Value}{(string.IsNullOrWhiteSpace(kept) ? Removed : kept)}{m.Groups["close"].Value}";
+            if (kept.Length == inner.Length)
+                return m.Value;
+            var body = string.IsNullOrWhiteSpace(kept) ? Removed : kept;
+            return $"{m.Groups["open"].Value}{body}{m.Groups["close"].Value}";
         });
         var marked = TextOnly().Replace(paragraphs, m =>
         {
             if (!m.Groups["text"].Success)
                 return m.Value;
             var kept = UnwantedSentence().Replace(m.Value, "");
-            return kept.Length == m.Value.Length ? m.Value : string.IsNullOrWhiteSpace(kept) ? Removed : kept;
+            if (kept.Length == m.Value.Length)
+                return m.Value;
+            return string.IsNullOrWhiteSpace(kept) ? Removed : kept;
         });
         // A paragraph, list line or note that held nothing else goes with its sentence.
         return EmptiedElement().Replace(marked, "").Replace(Removed, "");

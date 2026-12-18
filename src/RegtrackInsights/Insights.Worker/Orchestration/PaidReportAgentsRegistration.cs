@@ -90,9 +90,8 @@ public static class PaidReportAgentsRegistration
         // [CHANGED 2026-09-28] Default is now the REPORTS container (Azure:BlobContainer), file
         // {tenantId}/tenant-memory.md.enc in the tenant's own folder beside its reports - was a
         // separate "insights-tenant-memory" container. TenantMemory:ContainerName still overrides.
-        var memoryContainerName = configuration["TenantMemory:ContainerName"] is { Length: > 0 } mcn
-            ? mcn
-            : configuration["Azure:BlobContainer"] is { Length: > 0 } rc ? rc : "insights-reports";
+        var reportsContainerName = configuration["Azure:BlobContainer"] is { Length: > 0 } rc ? rc : "insights-reports";
+        var memoryContainerName = configuration["TenantMemory:ContainerName"] is { Length: > 0 } mcn ? mcn : reportsContainerName;
 
         // [ADDED 2026-09-14] Vision QA's own deployment - a real, different Azure resource again
         // (trpl-prod-saas-ai-3, not ai-2/sol or the shared Llm:Maf one), same "confirm before
