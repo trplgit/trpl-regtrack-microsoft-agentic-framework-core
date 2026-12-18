@@ -5,6 +5,14 @@ using Microsoft.Extensions.Logging;
 
 namespace Insights.Persistence;
 
+/// <summary>Reads, decrypts and republishes a stored report.</summary>
+public sealed record ReportContentStorage(
+    IReportDecryptor Decryptor,
+    IReportBlobReader BlobReader,
+    IReportViewPublisher ViewPublisher,
+    TimeSpan SasLifetime,
+    IReasoningTraceStore? ReasoningTraceStore = null);
+
 /// <summary>
 /// Item 14's read half. Server sequence exactly matches API_CONTRACTS.md §5:
 ///   1. (caller does tenant eligibility before calling this - see ReportContentEndpoints)
@@ -32,12 +40,8 @@ public sealed class ReportContentService(
     InsightsReportsDbContext db,
     IScopeRepository scope,
     IEntityRepository entities,
-    IReportDecryptor decryptor,
-    IReportBlobReader blobReader,
-    IReportViewPublisher viewPublisher,
-    TimeSpan sasLifetime,
-    ILogger<ReportContentService> logger,
-    IReasoningTraceStore? reasoningTraceStore = null) : IReportContentService
+    ReportContentStorage storage,
+    ILogger<ReportContentService> logger) : IReportContentService
 {
     public async Task<ReportContentResult?> OpenAsync(
         Guid reportId, int tenantId, int viewerUserId, CancellationToken cancellationToken = default)
@@ -61,10 +65,10 @@ public sealed class ReportContentService(
             return null;
         }
 
-        var encryptedContent = await blobReader.ReadAsync(new BlobLocation(report.BlobContainer, report.BlobPath), cancellationToken);
-        var plaintextHtml = await decryptor.DecryptAsync(encryptedContent, report.EncryptedAesKey, report.KeyVaultObjectVersion, cancellationToken);
+        var encryptedContent = await storage.BlobReader.ReadAsync(new BlobLocation(report.BlobContainer, report.BlobPath), cancellationToken);
+        var plaintextHtml = await storage.Decryptor.DecryptAsync(encryptedContent, report.EncryptedAesKey, report.KeyVaultObjectVersion, cancellationToken);
 
-        var location = await viewPublisher.PublishAsync(plaintextHtml, sasLifetime, cancellationToken: cancellationToken);
+        var location = await storage.ViewPublisher.PublishAsync(plaintextHtml, storage.SasLifetime, cancellationToken: cancellationToken);
 
         // [ADDED 2026-09-26] The reasoning trace (ReasoningExplainerAgent's real Markdown output) -
         // optional on BOTH ends: reasoningTraceStore is null when this host was never configured
@@ -78,19 +82,19 @@ public sealed class ReportContentService(
         // through the SAME viewPublisher, same short TTL - never a SAS minted directly against the
         // permanent reasoning-trace blob.
         Uri? reasoningContentUrl = null;
-        if (reasoningTraceStore is not null)
+        if (storage.ReasoningTraceStore is not null)
         {
             var reasoningPath = AzureReasoningTraceStore.BuildBlobPath(
                 new BlobPathContext(report.CustomerId, report.ReportType, DateOnly.FromDateTime(report.GeneratedAtUtc), report.Id));
-            var reasoningMarkdown = await reasoningTraceStore.ReadIfExistsAsync(
+            var reasoningMarkdown = await storage.ReasoningTraceStore.ReadIfExistsAsync(
                 new BlobLocation(report.BlobContainer, reasoningPath), cancellationToken);
 
             if (reasoningMarkdown is not null)
             {
-                var reasoningLocation = await viewPublisher.PublishAsync(
+                var reasoningLocation = await storage.ViewPublisher.PublishAsync(
                     // [2026-09-29] Served as .txt (user decision) - new traces are plain text (prompt 08 v3);
                     // an older Markdown trace still opens fine as text.
-                    reasoningMarkdown, sasLifetime, extension: "txt", contentType: "text/plain; charset=utf-8",
+                    reasoningMarkdown, storage.SasLifetime, extension: "txt", contentType: "text/plain; charset=utf-8",
                     cancellationToken: cancellationToken);
                 reasoningContentUrl = reasoningLocation.ContentUrl;
             }

@@ -444,7 +444,7 @@ public sealed class InsightsReportOrchestrator : TaskOrchestration<PersistOutput
         assuming the freeze alone is sufficient.
 
         Bumped 4.4 -> 4.5, FIRST REAL USE of the freeze-on-bump process above (4.4 archived verbatim
-        to Orchestration/Archived/InsightsReportOrchestratorV4_4.cs, registered under "4.4" in
+        to Orchestration/Archived/InsightsReportOrchestratorV44.cs, registered under "4.4" in
         WorkerRegistration.cs): BuildReasoningTraceActivity (node 12b) now ALSO fires for
         fixed_holistic (Entity), not just the freehand single-dimension path - real ScheduleTask call
         sequence change (that node was previously skipped outright for fixed_holistic runs, gated on
@@ -547,8 +547,8 @@ public sealed class InsightsReportOrchestrator : TaskOrchestration<PersistOutput
     {
         // [ADDED 2026-09-09] "Entity" special case, decided explicitly: the real Angular product
         // has no dedicated per-dimension branch for Entity at all (confirmed by reading
-        // detailed-insights.component.html/.ts directly - only 'User' and 'Department' get one;
-        // dimensions = ['Entity', 'User', 'Department', 'Location', 'Statutory', 'Internal'] but
+        // the detailed-insights component directly - of Entity, User, Department, Location,
+        // Statutory and Internal, only User and Department get one, and
         // Entity itself just falls through to the plain full holistic view). A
         // "dimension_selection" request naming Entity alone is therefore translated, right here,
         // into a plain "fixed_holistic" request before anything else reads ReportType or
@@ -1241,7 +1241,7 @@ public sealed class InsightsReportOrchestrator : TaskOrchestration<PersistOutput
                 // get logged for later.
                 //
                 // [BUG FOUND LIVE, 2026-09-07] The catch below used to filter on
-                // `catch (OrchestrationRefusedException ex) when (ex.ReasonCode == "...")` - that
+                // the refusal exception's own ReasonCode - that
                 // NEVER matched. DurableTask.Core's plain `ScheduleTask<T>` (unlike ScheduleWithRetry,
                 // whose own `Handle` callback DOES receive the original exception) rethrows activity
                 // failures as `TaskFailedException` once replayed from persisted history - which
@@ -1492,11 +1492,8 @@ public sealed class InsightsReportOrchestrator : TaskOrchestration<PersistOutput
             // warning with the ReportId) and echoed on the orchestration's terminal Output so the task
             // hub row says it - no schema change. Pure bookkeeping over values already in hand.
             var tileQaSummary = new TileQaSummary(
-                Outcome: tileQaResult.Disabled == true ? "disabled"
-                    : tileQaResult.Findings.Count == 0 ? "clean"
-                    : openFindings.Count == 0 ? "patched"
-                    : tileQaResult.PatchDisabled == true ? "patching_disabled"
-                    : "shipped_with_open_findings",
+                Outcome: TileQaOutcome(
+                    tileQaResult.Disabled == true, tileQaResult.Findings.Count, openFindings.Count, tileQaResult.PatchDisabled == true),
                 OpenFunctional: openFindings.Count(f => f.Severity == TileFindingSeverity.Functional),
                 OpenCosmetic: openFindings.Count(f => f.Severity == TileFindingSeverity.Cosmetic),
                 PatchAttempts: patchAttempts,
@@ -1612,4 +1609,13 @@ public sealed class InsightsReportOrchestrator : TaskOrchestration<PersistOutput
         "evidence_integrity" => "Evidence",
         _ => domainKpi,
     };
+
+    /// <summary>The hub row's one-word tile QA result. Pure - no I/O, clock or scheduling, so it is replay-safe.</summary>
+    internal static string TileQaOutcome(bool disabled, int findings, int openFindings, bool patchDisabled)
+    {
+        if (disabled) return "disabled";
+        if (findings == 0) return "clean";
+        if (openFindings == 0) return "patched";
+        return patchDisabled ? "patching_disabled" : "shipped_with_open_findings";
+    }
 }

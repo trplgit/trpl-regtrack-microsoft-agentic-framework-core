@@ -103,9 +103,9 @@ public sealed class RenderHtmlActivity(IReadOnlyDictionary<string, IReportHtmlAg
             ReportPeriodContext.DescribeNext90Days(input.DimensionName, periodTotalsJson)
                 ?? ReportPeriodContext.DescribeFor(input.DimensionName, input.WindowStart, input.WindowEnd)
                 ?? ReportPeriodContext.DescribeFyToDate(input.DimensionName, input.WindowStart, input.WindowEnd, periodTotalsJson));
-        var result = await htmlAgent.RenderAsync(
+        var result = await htmlAgent.RenderAsync(new ReportRenderRequest(
             input.Plan, input.Narrative, input.Assertions, input.TenantName, input.ReportType, input.GeneratedAt,
-            input.LocationRows, input.DimensionRowsJson, input.DimensionControlTotalsJson, input.PreviousVisualIssue, CancellationToken.None);
+            input.LocationRows, input.DimensionRowsJson, input.DimensionControlTotalsJson, input.PreviousVisualIssue), CancellationToken.None);
 
         if (runId is not null)
         {

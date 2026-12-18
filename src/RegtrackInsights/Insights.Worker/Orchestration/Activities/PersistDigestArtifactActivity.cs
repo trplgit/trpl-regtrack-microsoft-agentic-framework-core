@@ -52,9 +52,9 @@ public sealed class PersistDigestArtifactActivity(
         var identity = new DigestArtifactIdentity(input.CustomerId, weekEnding, artifactId);
         var content = await store.WriteAsync(html, identity);
 
-        await repository.CompleteAsync(
+        await repository.CompleteAsync(new DigestArtifactCompletion(
             artifactId, input.AsOfUtc, input.Source.ToLowerInvariant(), input.RecipientCount,
-            content.BlobContainer, content.BlobPath, content.EncryptedAesKey, content.KeyVaultObjectName, content.KeyVaultObjectVersion);
+            content.BlobContainer, content.BlobPath, content.EncryptedAesKey, content.KeyVaultObjectName, content.KeyVaultObjectVersion));
 
         return new PersistDigestArtifactOutput(true);
     }

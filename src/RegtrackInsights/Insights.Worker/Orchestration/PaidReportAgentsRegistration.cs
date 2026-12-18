@@ -179,9 +179,9 @@ public static class PaidReportAgentsRegistration
             var gate = sp.GetService<LlmConcurrencyGate>();
 
             IFreehandDimensionCompositionAgent Build(string dimension, string promptFile) =>
-                new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(
+                new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
                     freehandEndpoint, freehandModel, freehandApiKey, $"FreehandComposition{dimension}Agent", $"Decides structure/hero/emphasis for a freehand {dimension} insight from real tenant data.",
-                    LoadReaderPromptSync(sp, promptFile), usage, maxTokensPerCall, enableSensitiveTelemetry, gate, freehandReasoningEffort, LlmLogger(sp)));
+                    LoadReaderPromptSync(sp, promptFile), usage, maxTokensPerCall, enableSensitiveTelemetry, gate, freehandReasoningEffort, LlmLogger(sp))));
 
             // [ADDED 2026-09-27] Every freehand dimension now loads its v3 prompt pair: richer interactive
             // charts, each with an "i" / "How to read this chart" panel. Previous versions stay on disk untouched.
@@ -241,20 +241,20 @@ public static class PaidReportAgentsRegistration
         // [CHANGED 2026-09-28] Standard model -> gpt-4o-mini (user decision), same endpoint/key.
         // Non-reasoning model, so CreateSimpleTextAgent (ReasoningOptions 400s on gpt-4o-mini).
         // The summary is still checked in code before it is stored (TenantMemoryCompactor.IsValidSummary).
-        services.AddSingleton<ITenantMemorySummarizer>(sp => new MafTenantMemorySummarizer(MafAgentFactory.CreateSimpleTextAgent(
+        services.AddSingleton<ITenantMemorySummarizer>(sp => new MafTenantMemorySummarizer(MafAgentFactory.CreateSimpleTextAgent(new MafAgentSettings(
             endpoint, SmallModel, apiKey, "TenantMemorySummarizer", "Summarises older tenant-memory entries without losing comparison facts.",
-            LoadPromptSync(sp, "09_tenant_memory_summarizer.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), logger: LlmLogger(sp))));
+            LoadPromptSync(sp, "09_tenant_memory_summarizer.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), Logger: LlmLogger(sp)))));
 
-        services.AddSingleton<INarrativeAgent>(sp => new MafNarrativeAgent(MafAgentFactory.CreateJsonAgent(
+        services.AddSingleton<INarrativeAgent>(sp => new MafNarrativeAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             endpoint, model, apiKey, "NarrativeAgent", "Writes prose from typed assertions only.",
             // [CHANGED 2026-09-29] 03_narrative.md -> 03_narrative_v2.md (no ownership findings, RegTrack parity).
-            LoadPromptSync(sp, "03_narrative_v2.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), logger: LlmLogger(sp)),
+            LoadPromptSync(sp, "03_narrative_v2.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), Logger: LlmLogger(sp))),
             sp.GetService<IReportEncryptor>(), sp.GetService<IReportDecryptor>(), memoryBlobConnectionString, memoryContainerName,
             sp.GetService<ITenantMemorySummarizer>()));
 
-        services.AddSingleton<INarrativeReflectionAgent>(sp => new MafNarrativeReflectionAgent(MafAgentFactory.CreateJsonAgent(
+        services.AddSingleton<INarrativeReflectionAgent>(sp => new MafNarrativeReflectionAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             endpoint, model, apiKey, "NarrativeReflectionAgent", "Critiques the narrative.",
-            LoadPromptSync(sp, "04_narrative_reflection.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), logger: LlmLogger(sp))));
+            LoadPromptSync(sp, "04_narrative_reflection.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), Logger: LlmLogger(sp)))));
 
         // [ADDED 2026-09-20] v2 of Narrate+Reflect for the 5 freehand dimensions, behind
         // InsightsReportOrchestrationInput.UseAnalystNarrative - see AnalyzeAndNarrateActivity's own
@@ -265,36 +265,36 @@ public static class PaidReportAgentsRegistration
         // per the user's explicit "use sol with high reasoning" instruction, and because root-cause
         // tracing across multiple raw rows is the same class of harder reasoning task freehand
         // composition already runs on that deployment.
-        services.AddSingleton<IAnalystNarrativeAgent>(sp => new MafAnalystNarrativeAgent(MafAgentFactory.CreateJsonAgent(
+        services.AddSingleton<IAnalystNarrativeAgent>(sp => new MafAnalystNarrativeAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             freehandEndpoint, freehandModel, freehandApiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.",
             // [CHANGED 2026-09-29] v3/ -> v4/ (no ownership findings, RegTrack parity) -> v5/ (Expired licences stated plainly, no "may no longer be valid", source system never named) -> v6/ (plain language for a compliance manager).
-            LoadReaderPromptSync(sp, "v6/03_narrative_analyst.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), freehandReasoningEffort, LlmLogger(sp)),
+            LoadReaderPromptSync(sp, "v6/03_narrative_analyst.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), freehandReasoningEffort, LlmLogger(sp))),
             readOnlySqlConnectionString,
             // [WAS null, FIXED 2026-09-23] This was the real gap: the hook existed but nothing
             // durable ever recorded a call. Now every real fetch_scoped_sql_data/write_tenant_memory
             // call - or the fact that a run made NONE - lands in dbo.InsightsToolInvocationLog.
             onSqlToolInvoked: (runId, sql, result, success) =>
                 toolInvocationRecorder.RecordAsync(runId, "analyze_and_narrate", "fetch_scoped_sql_data", sql, success, result.Length),
-            memoryEncryptor: sp.GetService<IReportEncryptor>(), memoryDecryptor: sp.GetService<IReportDecryptor>(),
-            memoryBlobConnectionString: memoryBlobConnectionString, memoryContainerName: memoryContainerName,
-            onMemoryWriteInvoked: (runId, dimensionName, success) =>
+            memory: new TenantMemoryAccess(Encryptor: sp.GetService<IReportEncryptor>(), Decryptor: sp.GetService<IReportDecryptor>(),
+            BlobConnectionString: memoryBlobConnectionString, ContainerName: memoryContainerName,
+            OnWriteInvoked: (runId, dimensionName, success) =>
                 toolInvocationRecorder.RecordAsync(runId, "analyze_and_narrate", "write_tenant_memory", dimensionName, success, resultLength: null),
-            memorySummarizer: sp.GetService<ITenantMemorySummarizer>()));
+            Summarizer: sp.GetService<ITenantMemorySummarizer>())));
 
         // [ADDED 2026-09-14] Real vision-model gate inside the render-retry loop - see
         // VisionQaActivity's own doc comment for why this is a real gate, not advisory like
         // PlaywrightQaActivity. CreateJsonAgent, not CreateTextAgent - the output contract is
         // {has_visual_defect, issue}, same JSON-mode reasoning as every other structured agent.
-        services.AddSingleton<IVisionQaAgent>(sp => new MafVisionQaAgent(MafAgentFactory.CreateJsonAgent(
+        services.AddSingleton<IVisionQaAgent>(sp => new MafVisionQaAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             visionQaEndpoint, visionQaModel, visionQaApiKey, "VisionQaAgent", "Checks a real screenshot of the rendered report for overlap or broken layout only.",
-            LoadPromptSync(sp, "06_vision_qa.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), logger: LlmLogger(sp))));
+            LoadPromptSync(sp, "06_vision_qa.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), Logger: LlmLogger(sp)))));
 
         // [ADDED 2026-10-07] Stage 2 of InteractiveTileChecker's cross-tile glitch detection - same
         // Llm:VisionQa:* deployment as IVisionQaAgent above, different prompt/call shape (two small
         // crops, not a whole-page screenshot set) - see ITileGlitchReviewAgent's own doc comment.
-        services.AddSingleton<ITileGlitchReviewAgent>(sp => new MafTileGlitchReviewAgent(MafAgentFactory.CreateJsonAgent(
+        services.AddSingleton<ITileGlitchReviewAgent>(sp => new MafTileGlitchReviewAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             visionQaEndpoint, visionQaModel, visionQaApiKey, "TileGlitchReviewAgent", "Judges whether a flagged before/after region of a report looks broken or legitimate.",
-            LoadPromptSync(sp, "07_tile_glitch_review.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), logger: LlmLogger(sp))));
+            LoadPromptSync(sp, "07_tile_glitch_review.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), Logger: LlmLogger(sp)))));
 
         // [ADDED 2026-09-26] Reasoning-trace explainer, same Llm:Maf endpoint/apikey as the other
         // non-freehand agents in this file.
@@ -307,11 +307,11 @@ public static class PaidReportAgentsRegistration
         // "0%" axis label "FSSAI lapse rate = 0 / 9" (real: 1 / 9 = 11.1%) - a wrong claim the code
         // completeness check cannot catch, because "0%" is on the page. Moved to gpt-5.6-luna (user
         // decision): same endpoint/key, a reasoning model, so CreateTextAgent with medium effort.
-        services.AddSingleton<IReasoningExplainerAgent>(sp => new MafReasoningExplainerAgent(MafAgentFactory.CreateTextAgent(
+        services.AddSingleton<IReasoningExplainerAgent>(sp => new MafReasoningExplainerAgent(MafAgentFactory.CreateTextAgent(new MafAgentSettings(
             endpoint, ExplainerModel, apiKey, "ReasoningExplainerAgent",
             "Explains one report's real reasoning trace - claims, formulas, raw data behind every number - as a well-structured Markdown QA document.",
             LoadPromptSync(sp, "08_reasoning_explainer_v3.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(),
-            ResponseReasoningEffortLevel.Medium, LlmLogger(sp))));
+            ResponseReasoningEffortLevel.Medium, LlmLogger(sp)))));
 
         // [ADDED 2026-10-07] Design spec Section 4's patch loop - report-type-agnostic (the same
         // plain endpoint/model/apiKey every non-freehand render call already uses, not
@@ -319,9 +319,9 @@ public static class PaidReportAgentsRegistration
         // [CHANGED 2026-10-09] JSON agent + prompt v2: the call now receives ONLY the failing card(s)
         // (ScopedPatchSplicer) and answers {cards:[{ordinal,html}], unfixable:[...]} - never the whole
         // page. v1 (10_patch_render_defect.md, whole-document text contract) stays on disk, unreferenced.
-        services.AddSingleton<IPatchRenderAgent>(sp => new MafPatchRenderAgent(MafAgentFactory.CreateJsonAgent(
+        services.AddSingleton<IPatchRenderAgent>(sp => new MafPatchRenderAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             endpoint, model, apiKey, "PatchRenderAgent", "Fixes only the named real problem(s) inside the given report card(s), returning each fixed card as JSON.",
-            LoadReaderPromptSync(sp, "10_patch_render_defect_v2.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), logger: LlmLogger(sp))));
+            LoadReaderPromptSync(sp, "10_patch_render_defect_v2.md"), sp.GetRequiredService<ILlmUsageRecorder>(), maxTokensPerCall, enableSensitiveTelemetry, sp.GetService<LlmConcurrencyGate>(), Logger: LlmLogger(sp)))));
 
         // [CHANGED 2026-09-01] Was 05_report_html.md ("compliance_health" - dynamic, no fixed
         // tabs, composition-agent-decided structure) - that file and report type were removed
@@ -358,13 +358,13 @@ public static class PaidReportAgentsRegistration
             // flag, always in the per-user leaderboard section, always right after a real named
             // employee's row. See NormalizeActivity's own doc comment on the ongoing investigation.
             IReportHtmlAgent Build(string name, string description, string promptFile, string? modelOverride = null) =>
-                new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(
+                new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(new MafAgentSettings(
                     modelOverride is null ? endpoint : freehandEndpoint, modelOverride ?? model, modelOverride is null ? apiKey : freehandApiKey, name, description,
                     // The freehand (single-dimension) pages only: fixed_holistic's fixed tabs, labels and
                     // structure gate are built around its own wording and need their own change.
                     modelOverride is null ? LoadPromptSync(sp, promptFile) : LoadReaderPromptSync(sp, promptFile),
                     usage, maxTokensPerCall, enableSensitiveTelemetry, gate,
-                    modelOverride is null ? (ResponseReasoningEffortLevel?)null : freehandReasoningEffort, LlmLogger(sp)));
+                    modelOverride is null ? (ResponseReasoningEffortLevel?)null : freehandReasoningEffort, LlmLogger(sp))));
 
             // [ADDED 2026-09-27] Every freehand render prompt is now v4 (v3 + section 10 "Atmosphere":
             // hero wash, one corner shape, tinted plot areas). Composition prompts stay v3.

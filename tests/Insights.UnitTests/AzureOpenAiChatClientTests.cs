@@ -40,7 +40,7 @@ public sealed class AzureOpenAiChatClientTests
     {
         var handler = new CapturingHandler();
         using var httpClient = new HttpClient(handler);
-        var client = new AzureOpenAiChatClient(httpClient, configuredEndpoint, "gpt-4o-mini", "fake-key");
+        var client = new AzureOpenAiChatClient(httpClient, new AzureOpenAiSettings(configuredEndpoint, "gpt-4o-mini", "fake-key"));
 
         await client.CompleteAsync("system prompt", "user message", 100);
 

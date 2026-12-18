@@ -173,28 +173,28 @@ public sealed class NewWindowedDimensionsLabTest(ITestOutputHelper output)
         var dataQualityJson = System.Text.Json.JsonSerializer.Serialize(r.DataQuality);
 
         var compositionInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "02_composition_freehand_location_v2.md"));
-        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(
+        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             endpoint, model, apiKey, "FreehandCompositionLocationAgent", "Decides structure/hero/emphasis for a freehand Location insight from real tenant data.",
-            compositionInstructions));
+            compositionInstructions)));
         var composeResult = await compositionAgent.ComposeAsync(r.Assertions, r.Findings, rowsJson, controlTotalsJson, dataQualityJson);
         var plan = composeResult.Value;
         output.WriteLine($"[Location] Compose: {composeResult.TotalTokens} tokens. Hero: {plan.Hero.Block}");
 
         var narrateInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "v2/03_narrative_analyst.md"));
-        var narrateAgent = new MafAnalystNarrativeAgent(MafAgentFactory.CreateJsonAgent(
-            endpoint, model, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions));
-        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(plan, r.Assertions, r.Findings, "Location", rowsJson, controlTotalsJson);
+        var narrateAgent = new MafAnalystNarrativeAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
+            endpoint, model, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions)));
+        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(new AnalystNarrativeRequest(plan, r.Assertions, r.Findings, "Location", rowsJson, controlTotalsJson));
         output.WriteLine($"[Location] Narrate: {narrateResult.TotalTokens} tokens, {narrateResult.Value.Blocks.Count} blocks.");
 
         var renderInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "05_report_html_dimension_selection_location_v2.md"));
-        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(
+        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(new MafAgentSettings(
             endpoint, model, apiKey, "DimensionSelectionLocationReportHtmlAgent", "Renders a freehand-composed Location insight as self-contained HTML.",
-            renderInstructions));
-        var renderResult = await renderAgent.RenderAsync(
+            renderInstructions)));
+        var renderResult = await renderAgent.RenderAsync(new ReportRenderRequest(
             plan, narrateResult.Value, r.Assertions, "Adi Demo Customer", "dimension_selection", DateTime.UtcNow,
-            locationRows: null,
-            dimensionRowsJson: new Dictionary<string, string> { ["Location"] = rowsJson },
-            dimensionControlTotalsJson: new Dictionary<string, string> { ["Location"] = controlTotalsJson });
+            LocationRows: null,
+            DimensionRowsJson: new Dictionary<string, string> { ["Location"] = rowsJson },
+            DimensionControlTotalsJson: new Dictionary<string, string> { ["Location"] = controlTotalsJson }));
         output.WriteLine($"[Location] Render: {renderResult.TotalTokens} tokens.");
 
         var html = PoppinsFontInjector.Inject(renderResult.Value);
@@ -233,28 +233,28 @@ public sealed class NewWindowedDimensionsLabTest(ITestOutputHelper output)
         var dataQualityJson = System.Text.Json.JsonSerializer.Serialize(r.DataQuality);
 
         var compositionInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "02_composition_freehand_users_v2.md"));
-        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(
+        var compositionAgent = new MafFreehandDimensionCompositionAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             endpoint, model, apiKey, "FreehandCompositionUsersAgent", "Decides structure/hero/emphasis for a freehand Users insight from real tenant data.",
-            compositionInstructions));
+            compositionInstructions)));
         var composeResult = await compositionAgent.ComposeAsync(r.Assertions, r.Findings, rowsJson, controlTotalsJson, dataQualityJson);
         var plan = composeResult.Value;
         output.WriteLine($"[Users] Compose: {composeResult.TotalTokens} tokens. Hero: {plan.Hero.Block}");
 
         var narrateInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "v2/03_narrative_analyst.md"));
-        var narrateAgent = new MafAnalystNarrativeAgent(MafAgentFactory.CreateJsonAgent(
-            endpoint, model, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions));
-        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(plan, r.Assertions, r.Findings, "Users", rowsJson, controlTotalsJson);
+        var narrateAgent = new MafAnalystNarrativeAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
+            endpoint, model, apiKey, "AnalystNarrativeAgent", "Traces root cause from typed assertions and raw dimension rows.", narrateInstructions)));
+        var narrateResult = await narrateAgent.AnalyzeAndNarrateAsync(new AnalystNarrativeRequest(plan, r.Assertions, r.Findings, "Users", rowsJson, controlTotalsJson));
         output.WriteLine($"[Users] Narrate: {narrateResult.TotalTokens} tokens, {narrateResult.Value.Blocks.Count} blocks.");
 
         var renderInstructions = await File.ReadAllTextAsync(Path.Combine(promptsDir, "05_report_html_dimension_selection_user_v2.md"));
-        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(
+        var renderAgent = new MafReportHtmlAgent(MafAgentFactory.CreateTextAgent(new MafAgentSettings(
             endpoint, model, apiKey, "DimensionSelectionUserReportHtmlAgent", "Renders a freehand-composed Users insight as self-contained HTML.",
-            renderInstructions));
-        var renderResult = await renderAgent.RenderAsync(
+            renderInstructions)));
+        var renderResult = await renderAgent.RenderAsync(new ReportRenderRequest(
             plan, narrateResult.Value, r.Assertions, "Adi Demo Customer", "dimension_selection", DateTime.UtcNow,
-            locationRows: null,
-            dimensionRowsJson: new Dictionary<string, string> { ["Users"] = rowsJson },
-            dimensionControlTotalsJson: new Dictionary<string, string> { ["Users"] = controlTotalsJson });
+            LocationRows: null,
+            DimensionRowsJson: new Dictionary<string, string> { ["Users"] = rowsJson },
+            DimensionControlTotalsJson: new Dictionary<string, string> { ["Users"] = controlTotalsJson }));
         output.WriteLine($"[Users] Render: {renderResult.TotalTokens} tokens.");
 
         var html = PoppinsFontInjector.Inject(renderResult.Value);

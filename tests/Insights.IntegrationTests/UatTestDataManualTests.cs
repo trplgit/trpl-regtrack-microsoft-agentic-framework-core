@@ -628,9 +628,9 @@ public sealed class UatTestDataManualTests(ITestOutputHelper output)
         var model = RequireEnv("MAF_MODEL");
         var apiKey = RequireEnv("MAF_API_KEY");
 
-        var agent = Insights.Agents.MafAgentFactory.CreateTextAgent(
+        var agent = Insights.Agents.MafAgentFactory.CreateTextAgent(new Insights.Agents.MafAgentSettings(
             endpoint, model, apiKey, "TraceProbeAgent", "One-off trace probe - not a real pipeline agent.",
-            "Reply with exactly three words.", enableSensitiveTelemetry: true);
+            "Reply with exactly three words.", EnableSensitiveTelemetry: true));
 
         var startedUtc = DateTimeOffset.UtcNow;
         var response = await agent.RunAsync("Say hello.");

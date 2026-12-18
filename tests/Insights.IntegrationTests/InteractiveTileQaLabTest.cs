@@ -57,9 +57,9 @@ public sealed class InteractiveTileQaLabTest(ITestOutputHelper output) : IAsyncL
         var endpoint = RequireEnv("Llm__VisionQa__Endpoint");
         var model = RequireEnv("Llm__VisionQa__Model");
         var apiKey = RequireEnv("Llm__VisionQa__ApiKey");
-        var reviewAgent = new MafTileGlitchReviewAgent(MafAgentFactory.CreateJsonAgent(
+        var reviewAgent = new MafTileGlitchReviewAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             endpoint, model, apiKey, "TileGlitchReviewAgent", "Lab run.",
-            await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "prompts", "07_tile_glitch_review.md"))));
+            await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "prompts", "07_tile_glitch_review.md")))));
 
         var checker = new InteractiveTileChecker(browser!, reviewAgent, NullLogger<InteractiveTileChecker>.Instance);
         var result = await checker.FindIssuesAsync(html, new TileCheckRequest(ScreenshotDirectory: screenshotDir));

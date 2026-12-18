@@ -306,6 +306,11 @@ public sealed partial class FreeMonthlyDigestPrompt
         && (a.EntityId is { } id && b.EntityId == id
             || a.EntityId is null && b.EntityId is null && string.Equals(a.EntityLabel, b.EntityLabel, StringComparison.Ordinal));
 
+    private static bool SameEntity(MonthlyCandidate a, MonthlyExample b) =>
+        string.Equals(a.EntityKind, b.EntityKind, StringComparison.Ordinal)
+        && (a.EntityId is { } id && b.EntityId == id
+            || a.EntityId is null && b.EntityId is null && string.Equals(a.EntityLabel, b.EntityLabel, StringComparison.Ordinal));
+
     /// <summary>
     /// Two different rows the READER cannot tell apart. [FOUND LIVE on UAT tenant 5, 2026-09-23]
     /// Two licence rows, both "Transport" at "Rudra Customer" expiring 9 Sep 2026, took slots 1
@@ -411,11 +416,6 @@ public sealed partial class FreeMonthlyDigestPrompt
             .Select((e, i) => new MonthlyBoundExample(i + 1, e))
             .ToList();
     }
-
-    private static bool SameEntity(MonthlyCandidate a, MonthlyExample b) =>
-        string.Equals(a.EntityKind, b.EntityKind, StringComparison.Ordinal)
-        && (a.EntityId is { } id && b.EntityId == id
-            || a.EntityId is null && b.EntityId is null && string.Equals(a.EntityLabel, b.EntityLabel, StringComparison.Ordinal));
 
     /// <summary>
     /// How big the organisation is, so a figure can be judged against it.
@@ -889,9 +889,9 @@ public sealed partial class FreeMonthlyDigestPrompt
                     twenty carries IsHeadline, so nineteen "IsHeadline":false pairs were shipping
                     on every call to say nothing - the same for Backlog and AsAtRequired on most
                     rows. Null is omitted by JsonOptions, so this drops them.                    */
-                AsAtRequired = f.AsAtRequired ? true : (bool?)null,
-                Backlog = IsBacklogFact(f) ? true : (bool?)null,
-                IsHeadline = f.IsHeadline ? true : (bool?)null,
+                AsAtRequired = JsonFlag.OnlyWhenSet(f.AsAtRequired),
+                Backlog = JsonFlag.OnlyWhenSet(IsBacklogFact(f)),
+                IsHeadline = JsonFlag.OnlyWhenSet(f.IsHeadline),
             }),
             named_findings = named.Select(n => new
             {

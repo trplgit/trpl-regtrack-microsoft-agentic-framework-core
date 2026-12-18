@@ -220,10 +220,9 @@ public sealed class SqlFreeDigestRepository(string connectionString) : IFreeDige
                 cancellationToken: cancellationToken));
     }
 
-    public async Task RecordOutcomeAsync(int customerId, long userId, DateOnly weekEnding, string outcome,
-        string? source = null, string? providerUsed = null, string? detail = null,
-        CancellationToken cancellationToken = default)
+    public async Task RecordOutcomeAsync(DigestSendOutcome request, CancellationToken cancellationToken = default)
     {
+        var (customerId, userId, weekEnding, outcome, source, providerUsed, detail) = request;
         await using var connection = new SqlConnection(connectionString);
 
         await connection.ExecuteAsync(

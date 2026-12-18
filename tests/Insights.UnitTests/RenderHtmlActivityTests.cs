@@ -18,7 +18,7 @@ public class RenderHtmlActivityTests
         var generatedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc);
 
         IReadOnlyList<Assertion> assertions = [];
-        agent.Setup(a => a.RenderAsync(plan, narrative, assertions, "Tenant 29 (UAT)", "compliance_health", generatedAt, null, null, null, null, It.IsAny<CancellationToken>()))
+        agent.Setup(a => a.RenderAsync(It.Is<ReportRenderRequest>(q => q.Plan == plan && q.Narrative == narrative && q.Assertions == assertions && q.TenantName == "Tenant 29 (UAT)" && q.ReportType == "compliance_health" && q.GeneratedAt == generatedAt && q.LocationRows == null && q.DimensionRowsJson == null && q.DimensionControlTotalsJson == null && q.PreviousVisualIssue == null), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AgentCallResult<string>("<!DOCTYPE html><html></html>", 3100));
 
         var activity = new RenderHtmlActivity(new Dictionary<string, IReportHtmlAgent> { ["compliance_health"] = agent.Object });
@@ -37,7 +37,7 @@ public class RenderHtmlActivityTests
         var generatedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc);
         IReadOnlyList<Assertion> assertions = [];
 
-        agent.Setup(a => a.RenderAsync(plan, narrative, assertions, "Tenant 29 (UAT)", "compliance_health", generatedAt, null, null, null, null, It.IsAny<CancellationToken>()))
+        agent.Setup(a => a.RenderAsync(It.Is<ReportRenderRequest>(q => q.Plan == plan && q.Narrative == narrative && q.Assertions == assertions && q.TenantName == "Tenant 29 (UAT)" && q.ReportType == "compliance_health" && q.GeneratedAt == generatedAt && q.LocationRows == null && q.DimensionRowsJson == null && q.DimensionControlTotalsJson == null && q.PreviousVisualIssue == null), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AgentCallResult<string>("<!DOCTYPE html><html></html>", 3100, "chose a coverage-first layout because..."));
 
         var recorder = new Mock<IAgentReasoningRecorder>();
@@ -56,7 +56,7 @@ public class RenderHtmlActivityTests
         var generatedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc);
         IReadOnlyList<Assertion> assertions = [];
 
-        agent.Setup(a => a.RenderAsync(plan, narrative, assertions, "Tenant 29 (UAT)", "compliance_health", generatedAt, null, null, null, null, It.IsAny<CancellationToken>()))
+        agent.Setup(a => a.RenderAsync(It.Is<ReportRenderRequest>(q => q.Plan == plan && q.Narrative == narrative && q.Assertions == assertions && q.TenantName == "Tenant 29 (UAT)" && q.ReportType == "compliance_health" && q.GeneratedAt == generatedAt && q.LocationRows == null && q.DimensionRowsJson == null && q.DimensionControlTotalsJson == null && q.PreviousVisualIssue == null), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AgentCallResult<string>("<!DOCTYPE html><html></html>", 3100, "some reasoning"));
 
         var recorder = new Mock<IAgentReasoningRecorder>();
@@ -82,7 +82,7 @@ public class RenderHtmlActivityTests
         var generatedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc);
 
         IReadOnlyList<Assertion> assertions = [];
-        agent.Setup(a => a.RenderAsync(plan, narrative, assertions, "Tenant 29 (UAT)", FixedHolisticComposition.ReportType, generatedAt, null, null, null, null, It.IsAny<CancellationToken>()))
+        agent.Setup(a => a.RenderAsync(It.Is<ReportRenderRequest>(q => q.Plan == plan && q.Narrative == narrative && q.Assertions == assertions && q.TenantName == "Tenant 29 (UAT)" && q.ReportType == FixedHolisticComposition.ReportType && q.GeneratedAt == generatedAt && q.LocationRows == null && q.DimensionRowsJson == null && q.DimensionControlTotalsJson == null && q.PreviousVisualIssue == null), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AgentCallResult<string>("<!DOCTYPE html><html>fixed holistic</html>", 4200));
 
         var activity = new RenderHtmlActivity(new Dictionary<string, IReportHtmlAgent> { [FixedHolisticComposition.ReportType] = agent.Object });
@@ -108,7 +108,7 @@ public class RenderHtmlActivityTests
         var generatedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc);
         IReadOnlyList<Assertion> assertions = [];
 
-        locationAgent.Setup(a => a.RenderAsync(plan, narrative, assertions, "Tenant 29 (UAT)", DimensionSelectionComposition.ReportType, generatedAt, null, null, null, null, It.IsAny<CancellationToken>()))
+        locationAgent.Setup(a => a.RenderAsync(It.Is<ReportRenderRequest>(q => q.Plan == plan && q.Narrative == narrative && q.Assertions == assertions && q.TenantName == "Tenant 29 (UAT)" && q.ReportType == DimensionSelectionComposition.ReportType && q.GeneratedAt == generatedAt && q.LocationRows == null && q.DimensionRowsJson == null && q.DimensionControlTotalsJson == null && q.PreviousVisualIssue == null), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AgentCallResult<string>("<!DOCTYPE html><html>location, finalized</html>", 2000));
 
         var activity = new RenderHtmlActivity(new Dictionary<string, IReportHtmlAgent>
@@ -120,7 +120,7 @@ public class RenderHtmlActivityTests
         var result = await activity.RunAsync(new RenderHtmlInput(plan, narrative, assertions, "Tenant 29 (UAT)", DimensionSelectionComposition.ReportType, generatedAt, DimensionName: "Location"));
 
         Assert.Equal("<!DOCTYPE html><html>location, finalized</html>", result.Html);
-        genericAgent.Verify(a => a.RenderAsync(It.IsAny<CompositionPlan>(), It.IsAny<NarrativeResult>(), It.IsAny<IReadOnlyList<Assertion>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<IReadOnlyList<LocationRow>?>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        genericAgent.Verify(a => a.RenderAsync(It.IsAny<ReportRenderRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     /// <summary>
@@ -138,7 +138,7 @@ public class RenderHtmlActivityTests
         var rows = new Dictionary<string, string> { ["Users"] = """[{"UserID":7,"UserName":"Asha"}]""" };
         var totals = new Dictionary<string, string> { ["Users"] = """{"UsersReported":1}""" };
 
-        agent.Setup(a => a.RenderAsync(It.IsAny<CompositionPlan>(), It.IsAny<NarrativeResult>(), It.IsAny<IReadOnlyList<Assertion>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<IReadOnlyList<LocationRow>?>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        agent.Setup(a => a.RenderAsync(It.IsAny<ReportRenderRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AgentCallResult<string>("<!DOCTYPE html><html><body><script>draw()</script></body></html>", 100));
 
         var activity = new RenderHtmlActivity(new Dictionary<string, IReportHtmlAgent> { [$"{DimensionSelectionComposition.ReportType}:Users"] = agent.Object });
@@ -158,7 +158,7 @@ public class RenderHtmlActivityTests
         var rows = new Dictionary<string, string> { ["Act"] = """[{"ActID":1,"ActName":"Factories Act","Instances":20,"Overdue":15},{"ActID":2,"ActName":"Gratuity Act","Instances":13,"Overdue":13}]""" };
         var totals = new Dictionary<string, string> { ["Act"] = """{"ScopedInstances":33,"OverdueInstances":28}""" };
 
-        agent.Setup(a => a.RenderAsync(It.IsAny<CompositionPlan>(), It.IsAny<NarrativeResult>(), It.IsAny<IReadOnlyList<Assertion>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<IReadOnlyList<LocationRow>?>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        agent.Setup(a => a.RenderAsync(It.IsAny<ReportRenderRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AgentCallResult<string>("<!DOCTYPE html><html><body><p>28 of 33 overdue (84.8%)</p><p>1,640 penalties</p></body></html>", 100));
 
         var activity = new RenderHtmlActivity(new Dictionary<string, IReportHtmlAgent> { [$"{DimensionSelectionComposition.ReportType}:Act"] = agent.Object });
@@ -184,7 +184,7 @@ public class RenderHtmlActivityTests
         var totals = new Dictionary<string, string> { ["Departments"] = """{"ScopedInstances":20,"OverdueInstances":15}""" };
         const string dataQuality = """[{"Issue":"ownership_has_two_mechanisms","AppliesToMetric":"NoInstanceOwner","Detail":"Performerid on each occurrence, 99.8% populated."}]""";
 
-        agent.Setup(a => a.RenderAsync(It.IsAny<CompositionPlan>(), It.IsAny<NarrativeResult>(), It.IsAny<IReadOnlyList<Assertion>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<IReadOnlyList<LocationRow>?>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        agent.Setup(a => a.RenderAsync(It.IsAny<ReportRenderRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AgentCallResult<string>("<!DOCTYPE html><html><body><p>15 of 20 overdue. A performer is named on 99.8% of due dates. 1,640 penalties.</p></body></html>", 100));
 
         var activity = new RenderHtmlActivity(new Dictionary<string, IReportHtmlAgent> { [$"{DimensionSelectionComposition.ReportType}:Departments"] = agent.Object });
@@ -209,7 +209,7 @@ public class RenderHtmlActivityTests
         var totals = new Dictionary<string, string> { ["Act"] = """{"ScopedInstances":20,"OverdueInstances":15}""" };
         var narrative = new NarrativeResult([new NarrativeBlockResult("Act", "15 of 20 overdue, and 1,640 penalties were raised.", [])]);
 
-        agent.Setup(a => a.RenderAsync(It.IsAny<CompositionPlan>(), It.IsAny<NarrativeResult>(), It.IsAny<IReadOnlyList<Assertion>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<IReadOnlyList<LocationRow>?>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        agent.Setup(a => a.RenderAsync(It.IsAny<ReportRenderRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AgentCallResult<string>("<!DOCTYPE html><html><body><p>15 of 20 overdue, and 1,640 penalties were raised.</p></body></html>", 100));
 
         var activity = new RenderHtmlActivity(new Dictionary<string, IReportHtmlAgent> { [$"{DimensionSelectionComposition.ReportType}:Act"] = agent.Object });
@@ -231,7 +231,7 @@ public class RenderHtmlActivityTests
         var generatedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc);
         IReadOnlyList<Assertion> assertions = [];
 
-        genericAgent.Setup(a => a.RenderAsync(plan, narrative, assertions, "Tenant 29 (UAT)", DimensionSelectionComposition.ReportType, generatedAt, null, null, null, null, It.IsAny<CancellationToken>()))
+        genericAgent.Setup(a => a.RenderAsync(It.Is<ReportRenderRequest>(q => q.Plan == plan && q.Narrative == narrative && q.Assertions == assertions && q.TenantName == "Tenant 29 (UAT)" && q.ReportType == DimensionSelectionComposition.ReportType && q.GeneratedAt == generatedAt && q.LocationRows == null && q.DimensionRowsJson == null && q.DimensionControlTotalsJson == null && q.PreviousVisualIssue == null), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AgentCallResult<string>("<!DOCTYPE html><html>nature, generic</html>", 1800));
 
         var activity = new RenderHtmlActivity(new Dictionary<string, IReportHtmlAgent>
@@ -255,7 +255,7 @@ public class RenderHtmlActivityTests
         var generatedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc);
         IReadOnlyList<Assertion> assertions = [];
 
-        genericAgent.Setup(a => a.RenderAsync(plan, narrative, assertions, "Tenant 29 (UAT)", DimensionSelectionComposition.ReportType, generatedAt, null, null, null, null, It.IsAny<CancellationToken>()))
+        genericAgent.Setup(a => a.RenderAsync(It.Is<ReportRenderRequest>(q => q.Plan == plan && q.Narrative == narrative && q.Assertions == assertions && q.TenantName == "Tenant 29 (UAT)" && q.ReportType == DimensionSelectionComposition.ReportType && q.GeneratedAt == generatedAt && q.LocationRows == null && q.DimensionRowsJson == null && q.DimensionControlTotalsJson == null && q.PreviousVisualIssue == null), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AgentCallResult<string>("<!DOCTYPE html><html>location+users, generic</html>", 3200));
 
         var activity = new RenderHtmlActivity(new Dictionary<string, IReportHtmlAgent>
@@ -267,7 +267,7 @@ public class RenderHtmlActivityTests
         var result = await activity.RunAsync(new RenderHtmlInput(plan, narrative, assertions, "Tenant 29 (UAT)", DimensionSelectionComposition.ReportType, generatedAt));
 
         Assert.Equal("<!DOCTYPE html><html>location+users, generic</html>", result.Html);
-        locationAgent.Verify(a => a.RenderAsync(It.IsAny<CompositionPlan>(), It.IsAny<NarrativeResult>(), It.IsAny<IReadOnlyList<Assertion>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<IReadOnlyList<LocationRow>?>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<IReadOnlyDictionary<string, string>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        locationAgent.Verify(a => a.RenderAsync(It.IsAny<ReportRenderRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     /// <summary>Unchanged - an unrecognized ReportType still throws, fail-closed, regardless of this change.</summary>

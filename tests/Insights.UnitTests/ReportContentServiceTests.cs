@@ -71,8 +71,15 @@ public sealed class ReportContentServiceTests
             .ReturnsAsync(new ReportViewLocation(new Uri("https://blob.example/views/abc.html?sv=sig"), DateTimeOffset.UtcNow.AddMinutes(10)));
 
         var service = new ReportContentService(
-            db, scope.Object, entities.Object, decryptor.Object, blobReader.Object, publisher.Object,
-            TimeSpan.FromMinutes(10), NullLogger<ReportContentService>.Instance);
+            db,
+            scope.Object,
+            entities.Object,
+            new ReportContentStorage(
+                decryptor.Object,
+                blobReader.Object,
+                publisher.Object,
+                TimeSpan.FromMinutes(10)),
+            NullLogger<ReportContentService>.Instance);
 
         return (service, db, publisher);
     }

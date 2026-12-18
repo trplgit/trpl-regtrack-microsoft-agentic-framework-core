@@ -33,8 +33,8 @@ public sealed class RecordDigestSendFailedActivity(IFreeDigestRepository reposit
         if (!await repository.TryClaimSendAsync(input.TenantId, input.UserId, weekEnding))
             return false;
 
-        await repository.RecordOutcomeAsync(input.TenantId, input.UserId, weekEnding, "failed",
-            providerUsed: input.ProviderUsed, detail: input.Detail);
+        await repository.RecordOutcomeAsync(new DigestSendOutcome(input.TenantId, input.UserId, weekEnding, "failed",
+            ProviderUsed: input.ProviderUsed, Detail: input.Detail));
 
         return true;
     }

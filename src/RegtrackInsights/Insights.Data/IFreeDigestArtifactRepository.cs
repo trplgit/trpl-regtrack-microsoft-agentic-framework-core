@@ -2,6 +2,18 @@ using Insights.Domain;
 
 namespace Insights.Data;
 
+/// <summary>Where a finished digest artifact was stored, and how to decrypt it.</summary>
+public sealed record DigestArtifactCompletion(
+    Guid ArtifactId,
+    DateTime AsOfUtc,
+    string Source,
+    int RecipientCount,
+    string BlobContainer,
+    string BlobPath,
+    byte[] EncryptedAesKey,
+    string KeyVaultObjectName,
+    string KeyVaultObjectVersion);
+
 /// <summary>
 /// Wraps sql/29 - the index between Sunday's GENERATE phase and Monday's SEND phase. See that
 /// file's own header for why this is a separate table from GeneratedReport.
@@ -18,10 +30,7 @@ public interface IFreeDigestArtifactRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>Marks a claimed slot complete once the content is encrypted and written to blob. Fails closed without a real blob location (sql/29, error 51212).</summary>
-    Task CompleteAsync(
-        Guid artifactId, DateTime asOfUtc, string source, int recipientCount,
-        string blobContainer, string blobPath, byte[] encryptedAesKey, string keyVaultObjectName, string keyVaultObjectVersion,
-        CancellationToken cancellationToken = default);
+    Task CompleteAsync(DigestArtifactCompletion request, CancellationToken cancellationToken = default);
 
     /// <summary>Generation failed - hands the slot back so a later tick can retry this scope group.</summary>
     Task ReleaseAsync(Guid artifactId, CancellationToken cancellationToken = default);

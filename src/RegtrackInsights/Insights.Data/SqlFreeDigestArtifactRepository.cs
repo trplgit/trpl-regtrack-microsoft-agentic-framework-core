@@ -31,11 +31,9 @@ public sealed class SqlFreeDigestArtifactRepository(string connectionString) : I
         return new FreeDigestArtifactClaimResult(row.Claimed, row.ArtifactID);
     }
 
-    public async Task CompleteAsync(
-        Guid artifactId, DateTime asOfUtc, string source, int recipientCount,
-        string blobContainer, string blobPath, byte[] encryptedAesKey, string keyVaultObjectName, string keyVaultObjectVersion,
-        CancellationToken cancellationToken = default)
+    public async Task CompleteAsync(DigestArtifactCompletion request, CancellationToken cancellationToken = default)
     {
+        var (artifactId, asOfUtc, source, recipientCount, blobContainer, blobPath, encryptedAesKey, keyVaultObjectName, keyVaultObjectVersion) = request;
         await using var connection = new SqlConnection(connectionString);
 
         await connection.ExecuteAsync(

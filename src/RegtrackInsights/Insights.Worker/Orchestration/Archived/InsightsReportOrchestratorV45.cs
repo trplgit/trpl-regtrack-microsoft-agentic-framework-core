@@ -12,12 +12,12 @@ namespace Insights.Worker.Orchestration.Archived;
 /// (CLAUDE.md build order item 11). Deterministic body only - every LLM call, every DB read,
 /// every DateTime read lives in an activity (CLAUDE.md 6, spec 5).
 /// </summary>
-public sealed class InsightsReportOrchestratorV4_6 : TaskOrchestration<PersistOutput, InsightsReportOrchestrationInput>
+public sealed class InsightsReportOrchestratorV45 : TaskOrchestration<PersistOutput, InsightsReportOrchestrationInput>
 {
     public const string Name = "InsightsReportOrchestrator";
 
-    /* [FROZEN 2026-10-07] Superseded by 4.7 (VisionQaActivity removed from the pipeline, superseded by InteractiveTileQaActivity - see InsightsReportOrchestrator's own changelog). Retire via tools/DrainCheck once it reports zero in-flight "4.6" instances. */
-    public const string Version = "4.6";
+    /* [FROZEN 2026-10-07] Superseded by 4.6 (InteractiveTileQaActivity + patch loop - see InsightsReportOrchestrator's own changelog). Retire via tools/DrainCheck once it reports zero in-flight "4.5" instances. */
+    public const string Version = "4.5";
 
     // KNOWN LIMITATION, not an oversight: input.Scope (entity-level sub-scoping) is used for
     // persistence's index row (ScopeDescriptor) but not threaded into the dimension queries
@@ -38,8 +38,8 @@ public sealed class InsightsReportOrchestratorV4_6 : TaskOrchestration<PersistOu
     {
         // [ADDED 2026-09-09] "Entity" special case, decided explicitly: the real Angular product
         // has no dedicated per-dimension branch for Entity at all (confirmed by reading
-        // detailed-insights.component.html/.ts directly - only 'User' and 'Department' get one;
-        // dimensions = ['Entity', 'User', 'Department', 'Location', 'Statutory', 'Internal'] but
+        // the detailed-insights component directly - of Entity, User, Department, Location,
+        // Statutory and Internal, only User and Department get one, and
         // Entity itself just falls through to the plain full holistic view). A
         // "dimension_selection" request naming Entity alone is therefore translated, right here,
         // into a plain "fixed_holistic" request before anything else reads ReportType or
@@ -705,7 +705,7 @@ public sealed class InsightsReportOrchestratorV4_6 : TaskOrchestration<PersistOu
                 // get logged for later.
                 //
                 // [BUG FOUND LIVE, 2026-09-07] The catch below used to filter on
-                // `catch (OrchestrationRefusedException ex) when (ex.ReasonCode == "...")` - that
+                // the refusal exception's own ReasonCode - that
                 // NEVER matched. DurableTask.Core's plain `ScheduleTask<T>` (unlike ScheduleWithRetry,
                 // whose own `Handle` callback DOES receive the original exception) rethrows activity
                 // failures as `TaskFailedException` once replayed from persisted history - which
@@ -851,53 +851,6 @@ public sealed class InsightsReportOrchestratorV4_6 : TaskOrchestration<PersistOu
             // [TRAP]: Playwright is cosmetic QA, never a security control). Item 17 (cost/observability,
             // not this slice) is where this result gets logged/alerted on instead of discarded.
             _ = await context.ScheduleTask<PlaywrightQaOutput>(typeof(PlaywrightQaActivity).Name, "1.0", new PlaywrightQaInput(finalStructureChecked.Html));
-
-            // [ADDED 2026-10-07] Design spec Section 4's patch loop. Runs on every report, after
-            // both the structure gate and the vision gate (when enabled) have already passed - see
-            // this file's own "Where this sits in the real pipeline" discussion above each gate.
-            var tileQaResult = await context.ScheduleTask<InteractiveTileQaOutput>(
-                typeof(InteractiveTileQaActivity).Name, "1.0", new InteractiveTileQaInput(finalStructureChecked.Html));
-
-            if (tileQaResult.Findings.Count > 0)
-            {
-                const int maxPatchAttempts = 3;
-                var currentHtml = finalStructureChecked.Html;
-                var remainingFindings = tileQaResult.Findings;
-
-                for (var patchAttempt = 1; patchAttempt <= maxPatchAttempts && remainingFindings.Count > 0; patchAttempt++)
-                {
-                    var patchResult = await context.ScheduleTask<PatchRenderOutput>(
-                        typeof(PatchRenderActivity).Name, "1.0", new PatchRenderInput(currentHtml, remainingFindings));
-                    ChargeAndCheck(patchResult.TotalTokens);
-
-                    var patchNormalized = await context.ScheduleTask<NormalizeOutput>(typeof(NormalizeActivity).Name, "1.0", new NormalizeInput(patchResult.Html));
-                    var patchSanitized = await context.ScheduleTask<SanitizeOutput>(typeof(SanitizeActivity).Name, "1.0", new SanitizeInput(patchNormalized.Html));
-                    currentHtml = patchSanitized.Html;
-
-                    var reverified = await context.ScheduleTask<InteractiveTileQaOutput>(
-                        typeof(InteractiveTileQaActivity).Name, "1.0", new InteractiveTileQaInput(currentHtml));
-                    remainingFindings = reverified.Findings;
-
-                    if (remainingFindings.Count == 0) break;
-
-                    if (patchAttempt == maxPatchAttempts)
-                    {
-                        var functional = remainingFindings.Where(f => f.Severity == TileFindingSeverity.Functional).ToList();
-                        if (functional.Count > 0)
-                        {
-                            throw new OrchestrationRefusedException(
-                                "INTERACTIVE_ELEMENT_BROKEN",
-                                "We couldn't generate this report to our accuracy standard. Our team has been notified.",
-                                internalDiagnostics: functional.Select(f => $"{f.CardTitle} ({f.Interaction}): {f.TechnicalDescription}").ToList());
-                        }
-                        // Cosmetic-only findings ship anyway on the last attempt, same posture as
-                        // LAYOUT_OVERLAP's own last-attempt exception - logged by
-                        // InteractiveTileQaActivity itself, nothing further to do here.
-                    }
-                }
-
-                finalStructureChecked = finalStructureChecked with { Html = currentHtml };
-            }
 
             SetStage(InsightsRunStage.Complete, final: true);
             var persistResult = await context.ScheduleTask<PersistOutput>(typeof(PersistActivity).Name, "1.0",

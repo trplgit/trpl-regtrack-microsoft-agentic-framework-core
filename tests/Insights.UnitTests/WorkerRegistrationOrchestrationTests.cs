@@ -33,7 +33,7 @@ public class WorkerRegistrationOrchestrationTests
     /// <summary>
     /// [ADDED 2026-09-30, code review finding] The duplicate-pair test catches registering two
     /// DIFFERENT versions under the same string, but not the likelier authoring mistake: swapping
-    /// which version string a type is registered under (e.g. freezing InsightsReportOrchestratorV4_4
+    /// which version string a type is registered under (e.g. freezing InsightsReportOrchestratorV44
     /// but accidentally registering it as "4.5" and the live class as "4.4"). That produces no
     /// duplicate, passes dispatch, and silently runs the wrong logic for both versions. Every
     /// orchestrator type in this codebase already exposes a public const string Version - this

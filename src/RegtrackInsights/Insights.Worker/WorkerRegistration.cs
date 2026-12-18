@@ -42,18 +42,18 @@ public static class WorkerRegistration
         // [FROZEN 2026-10-08] Superseded by 4.8 (self-hosted font stripped before, re-injected
         // after, each patch-loop LLM call). Retire via tools/DrainCheck once it reports zero
         // in-flight "4.7" instances.
-        (InsightsReportOrchestrator.Name, "4.7", typeof(InsightsReportOrchestratorV4_7)),
+        (InsightsReportOrchestrator.Name, "4.7", typeof(InsightsReportOrchestratorV47)),
         // [FROZEN 2026-10-07] Superseded by 4.7 (VisionQaActivity removed from the pipeline,
         // superseded by InteractiveTileQaActivity). Retire via tools/DrainCheck once it reports
         // zero in-flight "4.6" instances.
-        (InsightsReportOrchestrator.Name, "4.6", typeof(InsightsReportOrchestratorV4_6)),
+        (InsightsReportOrchestrator.Name, "4.6", typeof(InsightsReportOrchestratorV46)),
         // [FROZEN 2026-10-07] Superseded by 4.6 (InteractiveTileQaActivity + patch loop). Retire
         // via tools/DrainCheck once it reports zero in-flight "4.5" instances.
-        (InsightsReportOrchestrator.Name, "4.5", typeof(InsightsReportOrchestratorV4_5)),
+        (InsightsReportOrchestrator.Name, "4.5", typeof(InsightsReportOrchestratorV45)),
         // [FROZEN 2026-10-01] Superseded by 4.5 (Entity/fixed_holistic reasoning-trace explainer -
         // see InsightsReportOrchestrator's own changelog). Retire via tools/DrainCheck once it
         // reports zero in-flight "4.4" instances.
-        (InsightsReportOrchestrator.Name, "4.4", typeof(InsightsReportOrchestratorV4_4)),
+        (InsightsReportOrchestrator.Name, "4.4", typeof(InsightsReportOrchestratorV44)),
         (FreeDigestGenerateOrchestrator.Name, FreeDigestGenerateOrchestrator.Version, typeof(FreeDigestGenerateOrchestrator)),
         (FreeDigestSendOrchestrator.Name, FreeDigestSendOrchestrator.Version, typeof(FreeDigestSendOrchestrator)),
         (FreeDigestInsightJsonOrchestrator.Name, FreeDigestInsightJsonOrchestrator.Version, typeof(FreeDigestInsightJsonOrchestrator)),
@@ -369,12 +369,13 @@ public static class WorkerRegistration
             sp.GetRequiredService<InsightsReportsDbContext>(),
             sp.GetRequiredService<IScopeRepository>(),
             sp.GetRequiredService<IEntityRepository>(),
-            sp.GetRequiredService<IReportDecryptor>(),
-            sp.GetRequiredService<IReportBlobReader>(),
-            sp.GetRequiredService<IReportViewPublisher>(),
-            sasLifetime,
-            sp.GetRequiredService<ILogger<ReportContentService>>(),
-            sp.GetService<IReasoningTraceStore>()));
+            new ReportContentStorage(
+                sp.GetRequiredService<IReportDecryptor>(),
+                sp.GetRequiredService<IReportBlobReader>(),
+                sp.GetRequiredService<IReportViewPublisher>(),
+                sasLifetime,
+                sp.GetService<IReasoningTraceStore>()),
+            sp.GetRequiredService<ILogger<ReportContentService>>()));
 
         // API_CONTRACTS.md Sec.3 step 3 (design doc Sec.2.4's 30-day cooldown) - RunEndpoints
         // needs this on the SAME host that generates reports, and it depends on

@@ -232,11 +232,9 @@ BEGIN
                     AND m.ComplianceScheduleOnID = ls.ComplianceScheduleOnID
                     AND cso.IsActive             = 1
                     AND cso.IsUpcomingNotDeleted = 1
-                    AND EXISTS (SELECT 1 FROM ComplianceTransaction t
-                                WHERE t.ComplianceScheduleOnID = cso.ID)
-                    AND EXISTS (SELECT 1 FROM ComplianceAssignment ca
-                                WHERE ca.ComplianceInstanceID = m.ComplianceInstanceID
-                                  AND ca.RoleID = 3));       -- 3 = performer (a role id)
+                    AND cso.ID IN (SELECT t.ComplianceScheduleOnID FROM ComplianceTransaction t)
+                    AND m.ComplianceInstanceID IN (SELECT ca.ComplianceInstanceID FROM ComplianceAssignment ca
+                                WHERE ca.RoleID = 3));       -- 3 = performer (a role id)
     CREATE CLUSTERED INDEX IX_ll_base ON #ll_base (LicenseId);
 
     /*-- 5. FILL THE CALLER'S #lic -----------------------------------------------*/

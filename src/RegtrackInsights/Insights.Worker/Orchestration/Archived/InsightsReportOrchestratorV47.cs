@@ -12,7 +12,7 @@ namespace Insights.Worker.Orchestration.Archived;
 /// (CLAUDE.md build order item 11). Deterministic body only - every LLM call, every DB read,
 /// every DateTime read lives in an activity (CLAUDE.md 6, spec 5).
 /// </summary>
-public sealed class InsightsReportOrchestratorV4_7 : TaskOrchestration<PersistOutput, InsightsReportOrchestrationInput>
+public sealed class InsightsReportOrchestratorV47 : TaskOrchestration<PersistOutput, InsightsReportOrchestrationInput>
 {
     public const string Name = "InsightsReportOrchestrator";
 
@@ -38,8 +38,8 @@ public sealed class InsightsReportOrchestratorV4_7 : TaskOrchestration<PersistOu
     {
         // [ADDED 2026-09-09] "Entity" special case, decided explicitly: the real Angular product
         // has no dedicated per-dimension branch for Entity at all (confirmed by reading
-        // detailed-insights.component.html/.ts directly - only 'User' and 'Department' get one;
-        // dimensions = ['Entity', 'User', 'Department', 'Location', 'Statutory', 'Internal'] but
+        // the detailed-insights component directly - of Entity, User, Department, Location,
+        // Statutory and Internal, only User and Department get one, and
         // Entity itself just falls through to the plain full holistic view). A
         // "dimension_selection" request naming Entity alone is therefore translated, right here,
         // into a plain "fixed_holistic" request before anything else reads ReportType or
@@ -705,7 +705,7 @@ public sealed class InsightsReportOrchestratorV4_7 : TaskOrchestration<PersistOu
                 // get logged for later.
                 //
                 // [BUG FOUND LIVE, 2026-09-07] The catch below used to filter on
-                // `catch (OrchestrationRefusedException ex) when (ex.ReasonCode == "...")` - that
+                // the refusal exception's own ReasonCode - that
                 // NEVER matched. DurableTask.Core's plain `ScheduleTask<T>` (unlike ScheduleWithRetry,
                 // whose own `Handle` callback DOES receive the original exception) rethrows activity
                 // failures as `TaskFailedException` once replayed from persisted history - which

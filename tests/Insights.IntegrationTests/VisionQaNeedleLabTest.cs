@@ -97,10 +97,10 @@ public sealed class VisionQaNeedleLabTest(ITestOutputHelper output) : IAsyncLife
         Assert.False(target is null, $"Needle '{needle}' did not attach to anything in {haystack} ({where}) - fix the injection, not the model.");
 
         var qa = await new PlaywrightReportQa(browser!).RunAsync(planted);
-        var agent = new MafVisionQaAgent(MafAgentFactory.CreateJsonAgent(
+        var agent = new MafVisionQaAgent(MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
             Require("Llm:VisionQa:Endpoint"), Require("Llm:VisionQa:Model"), Require("Llm:VisionQa:ApiKey"),
             "VisionQaAgent", "Checks a real screenshot of the rendered report for overlap or broken layout only.",
-            await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "prompts", "06_vision_qa.md"))));
+            await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "prompts", "06_vision_qa.md")))));
         var result = await agent.ReviewAsync(qa.Screenshots);
 
         var expectDefect = needle != "clean";

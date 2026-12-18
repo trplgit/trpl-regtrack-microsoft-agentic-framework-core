@@ -63,8 +63,9 @@ public static class DigestEndpoints
             int c, long u, string? t,
             IFreeDigestRepository repository,
             IConfiguration configuration,
-            ILogger<DigestEndpointsLogCategory> logger) =>
+            ILoggerFactory loggerFactory) =>
         {
+            var logger = loggerFactory.CreateLogger(typeof(DigestEndpoints));
             if (c <= 0 || u <= 0)
                 return Results.BadRequest(new { message = "Invalid customer id or user id." });
 
@@ -106,8 +107,9 @@ public static class DigestEndpoints
         app.MapPost("/api/insights/digest/bounce", async (
             DigestBounceRequest request,
             IFreeDigestRepository repository,
-            ILogger<DigestEndpointsLogCategory> logger) =>
+            ILoggerFactory loggerFactory) =>
         {
+            var logger = loggerFactory.CreateLogger(typeof(DigestEndpoints));
             if (request.CustomerId <= 0 || request.UserId <= 0)
                 return Results.BadRequest(new { message = "Invalid customer id or user id." });
 
@@ -133,7 +135,4 @@ public static class DigestEndpoints
 
         return app;
     }
-
-    /// <summary>Log category for these endpoints. Minimal APIs have no class to name a logger after.</summary>
-    private sealed class DigestEndpointsLogCategory;
 }

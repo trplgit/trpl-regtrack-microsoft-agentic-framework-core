@@ -141,7 +141,7 @@ public sealed class FreeMonthlyPreviewWorker(
             (FreeDigest:Preview:ReplayDir), so prompt work survives the UAT database going away.   */
         if (configuration["FreeDigest:Preview:CaptureDir"] is { Length: > 0 } captureDir)
         {
-            await CaptureAsync(sp, Path.GetFullPath(captureDir), tenantId, tenantName, groups, slots, monthStart, localNow, monthly, cancellationToken);
+            await CaptureAsync(sp, new CaptureRequest(Path.GetFullPath(captureDir), tenantId, tenantName, groups, slots, monthStart, localNow, monthly), cancellationToken);
             return;
         }
 
@@ -270,11 +270,13 @@ public sealed class FreeMonthlyPreviewWorker(
         return null;
     }
 
-    private async Task CaptureAsync(
-        IServiceProvider sp, string captureDir, int tenantId, string tenantName, IReadOnlyList<DigestScopeGroup> groups,
-        IReadOnlyList<MonthlyDigestSlot> slots, DateOnly monthStart, DateTime localNow,
-        FreeMonthlySettings monthly, CancellationToken cancellationToken)
+    private sealed record CaptureRequest(
+        string CaptureDir, int TenantId, string TenantName, IReadOnlyList<DigestScopeGroup> Groups,
+        IReadOnlyList<MonthlyDigestSlot> Slots, DateOnly MonthStart, DateTime LocalNow, FreeMonthlySettings Monthly);
+
+    private async Task CaptureAsync(IServiceProvider sp, CaptureRequest request, CancellationToken cancellationToken)
     {
+        var (captureDir, tenantId, tenantName, groups, slots, monthStart, localNow, monthly) = request;
         var repository = sp.GetRequiredService<IFreeMonthlyDigestRepository>();
         var captured = 0;
         var refused = 0;

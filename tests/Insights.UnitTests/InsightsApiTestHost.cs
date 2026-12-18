@@ -269,12 +269,9 @@ internal sealed class FakeRunEnqueuer(string runIdToReturn) : IInsightsRunEnqueu
 {
     public List<(int TenantId, string ReportType, InsightsScopeRequest Scope, string Period, int UserId, LlmCallPriority Priority, IReadOnlyList<string>? RequestedDimensions, string? ReqId, DateTime? WindowStart, DateTime? WindowEnd)> Calls { get; } = [];
 
-    public Task<string> EnqueueAsync(
-        int tenantId, string reportType, InsightsScopeRequest scope, string period, int userId,
-        CancellationToken cancellationToken = default, LlmCallPriority priority = LlmCallPriority.Interactive,
-        IReadOnlyList<string>? requestedDimensions = null, string? reqId = null,
-        DateTime? windowStart = null, DateTime? windowEnd = null)
+    public Task<string> EnqueueAsync(EnqueueRunRequest request, CancellationToken cancellationToken = default)
     {
+        var (tenantId, reportType, scope, period, userId, priority, requestedDimensions, reqId, windowStart, windowEnd) = request;
         Calls.Add((tenantId, reportType, scope, period, userId, priority, requestedDimensions, reqId, windowStart, windowEnd));
         return Task.FromResult(runIdToReturn);
     }

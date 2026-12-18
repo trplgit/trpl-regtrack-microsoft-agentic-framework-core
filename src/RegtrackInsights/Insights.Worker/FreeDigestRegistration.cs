@@ -320,7 +320,7 @@ public static class FreeDigestRegistration
                 system = "azure_openai";
                 model = deployment;
                 return http => new AzureOpenAiChatClient(
-                    http, endpoint, deployment, azureKey, temperature, effort, verbosity, maxOutputTokens);
+                    http, new AzureOpenAiSettings(endpoint, deployment, azureKey, temperature, effort, verbosity, maxOutputTokens));
 
             case "openai":
                 var openAiKey = Require(configuration, "Llm:OpenAi:ApiKey");

@@ -2,6 +2,35 @@ using Insights.Domain;
 
 namespace Insights.Data;
 
+/// <summary>One report run to start (or attach to).</summary>
+/// <param name="ReqId">
+/// [ADDED 2026-09-14] The API-level fan-out request id (RunEndpoints.cs's reqId, one per POST
+/// regardless of how many dimensions it fans out to) - forwarded into
+/// InsightsReportOrchestrationInput.ReqId so every real LLM call this run makes can be tagged
+/// with it for LangFuse session grouping (LangfuseSessionTaggingChatClient). Null for callers
+/// with no such concept (PaidKeepWarmScheduler, the manual CLI trigger) - those fall back to
+/// the DTFx run id itself, same as before this parameter existed.
+/// </param>
+/// <param name="WindowStart">
+/// [ADDED 2026-09-25] The caller-resolved period-picker window start (ReportPeriodResolver.Resolve,
+/// done in RunEndpoints against the request's Period string), forwarded into
+/// InsightsReportOrchestrationInput.WindowStart. Trailing optional, same reasoning as every
+/// other parameter added here - null for every existing call site. Must be supplied together
+/// with <paramref name="WindowEnd"/> or not at all.
+/// </param>
+/// <param name="WindowEnd">See <paramref name="WindowStart"/>.</param>
+public sealed record EnqueueRunRequest(
+    int TenantId,
+    string ReportType,
+    InsightsScopeRequest Scope,
+    string Period,
+    int UserId,
+    LlmCallPriority Priority = LlmCallPriority.Interactive,
+    IReadOnlyList<string>? RequestedDimensions = null,
+    string? ReqId = null,
+    DateTime? WindowStart = null,
+    DateTime? WindowEnd = null);
+
 /// <summary>
 /// Enqueues a paid report run. Kept as an interface for the same reason as
 /// <see cref="IRunStatusReader"/> - the RegTrack API can serve API_CONTRACTS.md §3 without
@@ -38,25 +67,5 @@ public interface IInsightsRunEnqueuer
     /// verbatim into <c>InsightsReportOrchestrationInput.RequestedDimensions</c>, null for every
     /// other report type exactly as before this parameter existed.
     /// </summary>
-    /// <param name="reqId">
-    /// [ADDED 2026-09-14] The API-level fan-out request id (RunEndpoints.cs's reqId, one per POST
-    /// regardless of how many dimensions it fans out to) - forwarded into
-    /// InsightsReportOrchestrationInput.ReqId so every real LLM call this run makes can be tagged
-    /// with it for LangFuse session grouping (LangfuseSessionTaggingChatClient). Null for callers
-    /// with no such concept (PaidKeepWarmScheduler, the manual CLI trigger) - those fall back to
-    /// the DTFx run id itself, same as before this parameter existed.
-    /// </param>
-    /// <param name="windowStart">
-    /// [ADDED 2026-09-25] The caller-resolved period-picker window start (ReportPeriodResolver.Resolve,
-    /// done in RunEndpoints against the request's Period string), forwarded into
-    /// InsightsReportOrchestrationInput.WindowStart. Trailing optional, same reasoning as every
-    /// other parameter added here - null for every existing call site. Must be supplied together
-    /// with <paramref name="windowEnd"/> or not at all.
-    /// </param>
-    /// <param name="windowEnd">See <paramref name="windowStart"/>.</param>
-    Task<string> EnqueueAsync(
-        int tenantId, string reportType, InsightsScopeRequest scope, string period, int userId,
-        CancellationToken cancellationToken = default, LlmCallPriority priority = LlmCallPriority.Interactive,
-        IReadOnlyList<string>? requestedDimensions = null, string? reqId = null,
-        DateTime? windowStart = null, DateTime? windowEnd = null);
+    Task<string> EnqueueAsync(EnqueueRunRequest request, CancellationToken cancellationToken = default);
 }

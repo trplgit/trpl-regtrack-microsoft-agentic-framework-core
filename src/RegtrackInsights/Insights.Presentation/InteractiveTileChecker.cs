@@ -185,7 +185,7 @@ public sealed class InteractiveTileChecker(
                     {
                         var canReview = glitchReviews < request.MaxGlitchReviews;
                         var (finding, tokens, reviewed) = await CheckOneElementAsync(
-                            page, cardSelector, ordinal, fingerprint, elSelector, cardBox, canReview, callDirectory, perElement.Token);
+                            page, new TileElement(cardSelector, ordinal, fingerprint, elSelector, cardBox), canReview, callDirectory, perElement.Token);
                         totalTokens += tokens;
                         if (reviewed) glitchReviews++;
                         if (finding is not null) findings.Add(finding);
@@ -234,10 +234,14 @@ public sealed class InteractiveTileChecker(
         return result;
     }
 
+    private sealed record TileElement(string CardSelector, int Ordinal, string CardTitle, string ElSelector, Rectangle CardBox);
+
+    private sealed record TileInteraction(TileElement Tile, string Kind, string Interaction, byte[] Before, byte[] After, Rectangle OwnTileRegion);
+
     private async Task<(TileFinding? Finding, long Tokens, bool Reviewed)> CheckOneElementAsync(
-        IPage page, string cardSelector, int ordinal, string cardTitle, string elSelector, Rectangle cardBox,
-        bool canReview, string? callDirectory, CancellationToken cancellationToken)
+        IPage page, TileElement tile, bool canReview, string? callDirectory, CancellationToken cancellationToken)
     {
+        var elSelector = tile.ElSelector;
         var element = await page.QuerySelectorAsync(elSelector);
         if (element is null) return (null, 0, false);
         var kind = await element.GetAttributeAsync("data-tile-qa-kind") ?? "toggle";
@@ -254,7 +258,7 @@ public sealed class InteractiveTileChecker(
         // coordinates, and a clip around the card turned every such real reveal into a false
         // "control does nothing" finding (caught by the below-the-fold integration test). With one
         // element per kind per card the capture count is already small; the decode/compare is span-based.
-        var ownTileRegion = Rectangle.Inflate(cardBox, TileMargin, TileMargin);
+        var ownTileRegion = Rectangle.Inflate(tile.CardBox, TileMargin, TileMargin);
 
         var before = await page.ScreenshotAsync(new PageScreenshotOptions { FullPage = true });
         cancellationToken.ThrowIfCancellationRequested();
@@ -276,7 +280,7 @@ public sealed class InteractiveTileChecker(
         var after = await page.ScreenshotAsync(new PageScreenshotOptions { FullPage = true });
         try
         {
-            return await ClassifyAsync(cardSelector, ordinal, cardTitle, kind, interaction, before, after, ownTileRegion, canReview, callDirectory, cancellationToken);
+            return await ClassifyAsync(new TileInteraction(tile, kind, interaction, before, after, ownTileRegion), canReview, callDirectory, cancellationToken);
         }
         finally
         {
@@ -301,9 +305,10 @@ public sealed class InteractiveTileChecker(
     }
 
     private async Task<(TileFinding? Finding, long Tokens, bool Reviewed)> ClassifyAsync(
-        string cardSelector, int ordinal, string cardTitle, string kind, string interaction, byte[] before, byte[] after,
-        Rectangle ownTileRegion, bool canReview, string? callDirectory, CancellationToken cancellationToken)
+        TileInteraction triggered, bool canReview, string? callDirectory, CancellationToken cancellationToken)
     {
+        var (tile, kind, interaction, before, after, ownTileRegion) = triggered;
+        var (cardSelector, ordinal, cardTitle, _, _) = tile;
         var ownTileChange = PixelDiff.RegionChangeRatio(before, after, ownTileRegion);
         var flagged = PixelDiff.FindChangedBlocksOutside(before, after, ownTileRegion, CrossTileBlockSize, CrossTileBlockThreshold);
 

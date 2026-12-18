@@ -4,7 +4,8 @@ using Insights.Data;
 namespace Insights.Worker.Orchestration.Activities;
 
 public sealed record RecordTenantTokenUsageInput(int CustomerId, string RunId, long TotalTokens);
-public sealed record RecordTenantTokenUsageOutput;
+/// <summary><paramref name="Recorded"/> is false when there was no spend to record. Runs saved before it existed read back as false.</summary>
+public sealed record RecordTenantTokenUsageOutput(bool Recorded = false);
 
 /// <summary>
 /// The write half of design doc Sec.12.3's per-tenant monthly circuit breaker
@@ -34,6 +35,6 @@ public sealed class RecordTenantTokenUsageActivity(ITenantTokenBudgetRepository 
         if (input.TotalTokens > 0)
             await repository.RecordUsageAsync(input.CustomerId, key, input.TotalTokens, CancellationToken.None);
 
-        return new RecordTenantTokenUsageOutput();
+        return new RecordTenantTokenUsageOutput(input.TotalTokens > 0);
     }
 }

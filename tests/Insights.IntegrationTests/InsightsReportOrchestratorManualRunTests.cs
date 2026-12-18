@@ -521,14 +521,14 @@ public sealed class InsightsReportOrchestratorManualRunTests(ITestOutputHelper o
         async Task RunOneAsync(string label, OpenAI.Responses.ResponseReasoningEffortLevel? effort, bool jsonMode = false)
         {
             var agent = jsonMode
-                ? MafAgentFactory.CreateJsonAgent(
+                ? MafAgentFactory.CreateJsonAgent(new MafAgentSettings(
                     endpoint, model, apiKey, "DiagnosticAgent", "Diagnostic only",
                     "You are a helpful assistant. Respond as JSON: {\"answer\": <number>}.",
-                    reasoningEffort: effort)
-                : MafAgentFactory.CreateTextAgent(
+                    ReasoningEffort: effort))
+                : MafAgentFactory.CreateTextAgent(new MafAgentSettings(
                     endpoint, model, apiKey, "DiagnosticAgent", "Diagnostic only",
                     "You are a helpful assistant. Answer in exactly one short sentence.",
-                    reasoningEffort: effort);
+                    ReasoningEffort: effort));
 
             var prompt = "A vendor sells apples in crates. Crate A has 3x as many apples as crate B. " +
                 "Crate C has 14 fewer apples than crate A and crate B combined. If crate B has " +

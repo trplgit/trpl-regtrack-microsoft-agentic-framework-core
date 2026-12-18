@@ -88,8 +88,7 @@ public sealed class SendDigestFromArtifactActivityTests
         Assert.False(result.Failed);
         Assert.Equal("ElasticEmail", result.ProviderUsed);
         h.Elastic.Verify(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Once);
-        h.Repo.Verify(r => r.RecordOutcomeAsync(23, 357, It.IsAny<DateOnly>(), "sent", null, "ElasticEmail",
-            It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        h.Repo.Verify(r => r.RecordOutcomeAsync(It.Is<DigestSendOutcome>(q => q.CustomerId == 23 && q.UserId == 357 && q.Outcome == "sent" && q.Source == null && q.ProviderUsed == "ElasticEmail"), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     /// <summary>A lost claim must NOT send - that is the once-per-week guarantee.</summary>
@@ -172,8 +171,7 @@ public sealed class SendDigestFromArtifactActivityTests
         Assert.False(result.Sent);
         Assert.True(result.Failed);
         Assert.StartsWith(((int)status).ToString(), result.Reason);
-        h.Repo.Verify(r => r.RecordOutcomeAsync(23, 357, It.IsAny<DateOnly>(), "failed", null, "ElasticEmail",
-            It.Is<string>(d => d.Contains("provider says no")), It.IsAny<CancellationToken>()), Times.Once);
+        h.Repo.Verify(r => r.RecordOutcomeAsync(It.Is<DigestSendOutcome>(q => q.CustomerId == 23 && q.UserId == 357 && q.Outcome == "failed" && q.Source == null && q.ProviderUsed == "ElasticEmail" && q.Detail.Contains("provider says no")), It.IsAny<CancellationToken>()), Times.Once);
         h.Repo.Verify(r => r.ReleaseClaimAsync(It.IsAny<int>(), It.IsAny<long>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -195,8 +193,7 @@ public sealed class SendDigestFromArtifactActivityTests
         await Assert.ThrowsAsync<EmailProviderException>(() => h.Activity.RunAsync(Input()));
 
         h.Repo.Verify(r => r.ReleaseClaimAsync(23, 357, It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Once);
-        h.Repo.Verify(r => r.RecordOutcomeAsync(It.IsAny<int>(), It.IsAny<long>(), It.IsAny<DateOnly>(), "failed",
-            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        h.Repo.Verify(r => r.RecordOutcomeAsync(It.Is<DigestSendOutcome>(q => q.Outcome == "failed"), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     /// <summary>
@@ -222,8 +219,7 @@ public sealed class SendDigestFromArtifactActivityTests
         var h = Build(claimWon: true);
         h.Elastic.Setup(s => s.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(ProviderError(HttpStatusCode.BadRequest));
-        h.Repo.Setup(r => r.RecordOutcomeAsync(It.IsAny<int>(), It.IsAny<long>(), It.IsAny<DateOnly>(), "failed",
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        h.Repo.Setup(r => r.RecordOutcomeAsync(It.Is<DigestSendOutcome>(q => q.Outcome == "failed"), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new TimeoutException("sql blip"));
 
         await Assert.ThrowsAsync<TimeoutException>(() => h.Activity.RunAsync(Input()));
